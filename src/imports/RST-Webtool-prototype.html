@@ -1,0 +1,1574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RST Web Tool Prototype - Ferenc Wang</title>
+  <style>
+    :root {
+      --navy: #123447;
+      --teal: #0f6b78;
+      --teal-2: #e7f5f7;
+      --ink: #17212b;
+      --muted: #667380;
+      --line: #d7dee5;
+      --bg: #f4f7f9;
+      --panel: #ffffff;
+      --good: #0f9f58;
+      --warn: #d98b16;
+      --bad: #d93025;
+      --blue: #2f80ed;
+      --pink: #eec7eb;
+      --cyan: #bceaf5;
+      --green-soft: #cfeec2;
+      --gray-soft: #e7e9ec;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: var(--navy);
+      color: #fff;
+      padding: 18px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--teal);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 15px; }
+    .brand span { color: #b9c8d2; font-size: 12px; }
+
+    .byline {
+      color: #b9c8d2;
+      font-size: 12px;
+      padding: 0 8px 14px;
+      line-height: 1.4;
+    }
+
+    .nav button {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #d9e5ec;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 10px;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+      margin: 2px 0;
+    }
+
+    .nav button:hover,
+    .nav button.active {
+      background: rgba(255,255,255,.12);
+      color: #fff;
+    }
+
+    .ico {
+      width: 22px;
+      text-align: center;
+      color: #9bd1d9;
+      font-weight: 700;
+    }
+
+    main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .project-title h1 {
+      margin: 0 0 3px;
+      font-size: 20px;
+      letter-spacing: 0;
+    }
+
+    .project-title div {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 8px 11px;
+      font: inherit;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    .btn.primary {
+      border-color: var(--teal);
+      background: var(--teal);
+      color: #fff;
+    }
+
+    .btn.ghost {
+      background: transparent;
+    }
+
+    .content {
+      padding: 22px 24px 40px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .page-head h2 {
+      margin: 0 0 5px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .page-head p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .wide-left { grid-template-columns: 1.45fr .8fr; }
+    .wide-right { grid-template-columns: .8fr 1.45fr; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 98px;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 9px;
+    }
+
+    .metric .value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .metric .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 7px;
+    }
+
+    .ok { color: var(--good); }
+    .ko { color: var(--bad); }
+    .warning { color: var(--warn); }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      padding: 8px 9px;
+      font: inherit;
+      color: var(--ink);
+    }
+
+    input[readonly] {
+      background: #f0f3f5;
+      color: #44515d;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    th {
+      background: #eaf1f5;
+      color: #263542;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td {
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+      color: #263542;
+      vertical-align: middle;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .queue-table {
+      min-width: 1180px;
+    }
+
+    .queue-table th,
+    .queue-table td {
+      font-size: 12px;
+      line-height: 1.25;
+      padding: 8px 7px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status.good { background: #e4f5ec; color: var(--good); }
+    .status.bad { background: #fde8e6; color: var(--bad); }
+    .status.neutral { background: #edf2f7; color: #465462; }
+    .status.warn { background: #fff3df; color: var(--warn); }
+
+    .chart {
+      height: 260px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(to top, rgba(23,33,43,.08) 1px, transparent 1px) 0 0 / 100% 20%,
+        #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .axis-label {
+      position: absolute;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .bars {
+      position: absolute;
+      left: 46px;
+      right: 28px;
+      bottom: 32px;
+      height: 180px;
+      display: flex;
+      align-items: end;
+      justify-content: space-around;
+      gap: 12px;
+    }
+
+    .bar {
+      width: 28px;
+      background: var(--cyan);
+      border-radius: 4px 4px 0 0;
+      position: relative;
+    }
+
+    .bar.red { background: #ff4b3e; }
+    .bar.green { background: #12aa57; }
+    .bar.pink { background: var(--pink); }
+    .bar.gray { background: #cfd3d7; }
+
+    .line {
+      position: absolute;
+      left: 48px;
+      right: 28px;
+      height: 2px;
+      background: var(--teal);
+    }
+
+    .line.dashed {
+      border-top: 2px dashed #111;
+      background: transparent;
+      height: 0;
+    }
+
+    .spark {
+      position: absolute;
+      inset: 24px 28px 34px 48px;
+    }
+
+    .spark svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--teal);
+      display: inline-block;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+    }
+
+    .day {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px;
+      background: #fff;
+      min-height: 98px;
+    }
+
+    .day strong { display: block; margin-bottom: 8px; }
+
+    .tiny-bars {
+      display: flex;
+      align-items: end;
+      gap: 4px;
+      height: 48px;
+    }
+
+    .tiny-bars span {
+      width: 100%;
+      background: #111;
+      border-radius: 3px 3px 0 0;
+    }
+
+    .slot-chart {
+      height: 260px;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(to top, rgba(23,33,43,.08) 1px, transparent 1px) 0 0 / 100% 20%,
+        #fff;
+      overflow: hidden;
+    }
+
+    .slot-plot {
+      position: absolute;
+      inset: 24px 28px 36px 46px;
+    }
+
+    .slot-plot svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .callout {
+      border-left: 4px solid var(--teal);
+      background: var(--teal-2);
+      border-radius: 7px;
+      padding: 12px 14px;
+      color: #23404a;
+      line-height: 1.45;
+    }
+
+    .modal-card {
+      border: 1px solid #f0c36d;
+      background: #fff8ea;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 10px 24px rgba(18, 52, 71, .12);
+    }
+
+    .modal-card h4 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .control-chart {
+      height: 220px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(to top, rgba(23,33,43,.08) 1px, transparent 1px) 0 0 / 100% 25%,
+        #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .control-chart svg {
+      position: absolute;
+      inset: 18px 22px 28px 42px;
+      width: calc(100% - 64px);
+      height: calc(100% - 46px);
+      overflow: visible;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .step b { display: block; margin-bottom: 5px; }
+    .step span { color: var(--muted); font-size: 12px; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+      cursor: default;
+    }
+
+    .tab.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; }
+      aside { position: static; }
+      .nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+      .cols-2, .cols-3, .cols-4, .cols-5, .wide-left, .wide-right { grid-template-columns: 1fr; }
+      .field-grid { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+      header { position: static; align-items: flex-start; flex-direction: column; }
+      .timeline { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .content { padding: 16px; }
+      .nav { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+      .page-head { flex-direction: column; }
+      table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <div class="logo">RST</div>
+        <div>
+          <strong>Right Sizing Tool</strong>
+          <span>GBS capacity planning</span>
+        </div>
+      </div>
+      <div class="byline">Prototype prepared by Ferenc Wang<br>Transformation Office</div>
+      <nav class="nav" aria-label="Prototype screens">
+        <button class="active" data-screen="access"><span class="ico">00</span>Access & Workspace</button>
+        <button data-screen="exercise"><span class="ico">01</span>Exercise Setup</button>
+        <button data-screen="config"><span class="ico">02</span>Toolkit Config</button>
+        <button data-screen="dashboard"><span class="ico">03</span>Dashboard</button>
+        <button data-screen="setup"><span class="ico">04</span>Team Setup</button>
+        <button data-screen="tms"><span class="ico">05</span>TMS</button>
+        <button data-screen="support"><span class="ico">06</span>Production Support</button>
+        <button data-screen="calendar"><span class="ico">07</span>Calendar</button>
+        <button data-screen="volume"><span class="ico">08</span>Volume Input</button>
+        <button data-screen="monthly"><span class="ico">09</span>Sizing Simulation</button>
+        <button data-screen="slot"><span class="ico">10</span>Slot Simulation</button>
+        <button data-screen="scenarios"><span class="ico">11</span>Scenario Compare</button>
+        <button data-screen="reports"><span class="ico">12</span>Submission Package</button>
+      </nav>
+    </aside>
+
+    <main>
+      <header>
+        <div class="project-title">
+          <h1>FINANCE · BANK RECONCILIATION · GBS China</h1>
+          <div>RST Exercise Q3 2026 · Supervisor: Chen Wei · Cycle time source: TMS rolling median</div>
+        </div>
+        <div class="header-actions">
+          <span class="status neutral">Chen Wei · Supervisor</span>
+          <button class="btn">Switch Exercise</button>
+          <button class="btn">Test Scenario</button>
+          <button class="btn">Export</button>
+          <button class="btn primary">Save Official Scenario</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div id="access" class="screen active">
+          <div class="page-head">
+            <div>
+              <h2>Supervisor Workspace</h2>
+              <p>Supervisors create quarterly RST exercises, maintain inputs, test scenarios, and submit one official scenario for validation.</p>
+            </div>
+            <span class="status good">SSO connected</span>
+          </div>
+
+          <div class="grid wide-right">
+            <div class="panel">
+              <h3>User Identity</h3>
+              <div class="metric">
+                <div class="label">Signed-in user</div>
+                <div class="value" style="font-size:24px;">Chen Wei</div>
+                <div class="hint">gsc.chenwei@cma-cgm.com</div>
+              </div>
+              <table style="margin-top:14px;">
+                <tbody>
+                  <tr><td>Role</td><td><span class="status neutral">Supervisor / Team Lead</span></td></tr>
+                  <tr><td>GBS center</td><td>GBS China</td></tr>
+                  <tr><td>Permissions</td><td>Create, edit, simulate, submit</td></tr>
+                  <tr><td>Workspace scope</td><td>Assigned processes and teams</td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                This prototype is the supervisor view only. Approvers and agents should be routed to separate, simpler interfaces based on their role after SSO.
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="page-head" style="margin-bottom:10px;">
+                <div>
+                  <h3 style="margin:0 0 5px;">My RST Exercises</h3>
+                  <p>Open active quarterly exercises, continue drafts, or check records already submitted for validation.</p>
+                </div>
+                <button class="btn primary" data-jump="exercise">Create New Exercise</button>
+              </div>
+              <div class="tabs">
+                <span class="tab active">In progress</span>
+                <span class="tab">Submitted</span>
+                <span class="tab">Returned</span>
+              </div>
+              <div class="table-wrap">
+                <table class="queue-table">
+                  <thead>
+                    <tr><th>Exercise code</th><th>GBS Center</th><th>Domain</th><th>PL3</th><th>Toolkit</th><th>Delivery HC</th><th>Right Sizing HC</th><th>Production Support</th><th>Capacity Creation</th><th>SLA result</th><th>Data risk</th><th>Status</th><th>Action</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>RST-Q3-CHN-001</td><td>GBS China</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>10.0</td><td>8.6</td><td>1.3</td><td><span class="ok">+0.1</span></td><td><span class="status good">OK</span></td><td><span class="status warn">TMS sample coverage</span></td><td>Ready to submit</td><td><button class="btn" data-jump="dashboard">Open</button></td></tr>
+                    <tr><td>RST-Q3-CHN-004</td><td>GBS China</td><td>CUSTOMER CARE</td><td>BOOKING AMENDMENTS</td><td>Booking Amendment Desk</td><td>24.0</td><td>29.2</td><td>3.3</td><td><span class="ko">-8.5</span></td><td><span class="status bad">Failed</span></td><td><span class="status warn">SLA risk</span></td><td>Scenario testing</td><td><button class="btn">Continue</button></td></tr>
+                    <tr><td>RST-Q3-CHN-007</td><td>GBS China</td><td>FINANCE</td><td>AP CLASSIFICATION</td><td>AP Classification Desk</td><td>18.0</td><td>16.4</td><td>1.1</td><td><span class="ok">+0.5</span></td><td><span class="status warn">Needs review</span></td><td><span class="status warn">Volume mismatch</span></td><td>Returned by approver</td><td><button class="btn">Revise</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                Supervisors should not see an approval queue here. Once a scenario is submitted, approvers use a separate review workspace with approval actions and submitted evidence.
+              </div>
+            </div>
+          </div>
+
+          <div class="grid cols-4" style="margin-top:14px;">
+            <div class="step"><b>1. Create</b><span>Define process, Shared KPI lines, team, and SLA scope</span></div>
+            <div class="step"><b>2. Input</b><span>Complete TMS, production support, holidays, and volumes</span></div>
+            <div class="step"><b>3. Simulate</b><span>Test Right Sizing HC scenarios and review risks</span></div>
+            <div class="step"><b>4. Submit</b><span>Save one official scenario for validation</span></div>
+          </div>
+        </div>
+
+        <div id="exercise" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Create / Maintain RST Exercise</h2>
+              <p>This page defines what process the user is running before any sizing, TMS, or volume simulation begins.</p>
+            </div>
+            <button class="btn primary" data-jump="dashboard">Create And Open</button>
+          </div>
+
+          <div class="grid cols-2">
+            <div class="panel">
+              <h3>Process Identity</h3>
+              <div class="field-grid">
+                <div><label>GBS center / country</label><select><option>GBS China</option><option>GBS India</option><option>GBS Philippines</option><option>GBS Americas</option><option>GBS Lebanon</option><option>GBS Estonia</option><option>GBS Portugal</option></select></div>
+                <div><label>Domain</label><select><option>Finance</option><option>HR</option><option>Procurement</option><option>Customer Care</option></select></div>
+                <div><label>Process level 1</label><input value="Accounts Payable"></div>
+                <div><label>Process level 2</label><input value="Reconciliation"></div>
+                <div><label>Process level 3</label><input value="BANK RECONCILIATION"></div>
+                <div><label>Process code</label><input value="FIN-AP-REC-CHN"></div>
+                <div><label>Team name</label><input value="FINANCE - BANK RECONCILIATION - GBS China"></div>
+                <div><label>Exercise period</label><select><option>Q3 2026</option><option>Q4 2026</option></select></div>
+                <div><label>Exercise purpose</label><select><option>Quarterly right sizing</option><option>New process setup</option><option>Shift scenario review</option></select></div>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                One RST exercise can cover multiple Shared KPI lines under the same PL3. Allocation should follow the Shared KPI / Timesheet grain and be distributed by each line's Delivery HC share rather than by customer-country total alone.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Exercise Data Scope</h3>
+              <div class="field-grid">
+                <div><label>Volume basis</label><select><option>Forecasted volume</option><option>Actual historical volume</option><option>Manual scenario volume</option></select></div>
+                <div><label>Future volume source</label><input readonly value="Backend forecast output"></div>
+                <div><label>SLA applicability</label><select><option>Monthly + daily + per-slot</option><option>Monthly + daily only</option></select></div>
+                <div><label>Scenario status</label><input value="Draft"></div>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                Validation starts only after the user saves one scenario as official. Exercise setup should capture process and data scope, not the approval chain.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Simulation Readiness</h3>
+              <div class="field-grid">
+                <div><label>Historical baseline</label><select><option>12 weeks</option><option>26 weeks</option><option>52 weeks</option></select></div>
+                <div><label>TMS cycle time source</label><select><option>Embedded TMS rolling median</option><option>Manual override</option></select></div>
+                <div><label>Slot simulation trigger</label><input readonly value="Required when Calendar SLA <= 24h or Business-hours SLA <= 8h"></div>
+                <div><label>Required volume levels</label><input readonly value="Monthly + daily (+ slot if applicable)"></div>
+                <div><label>Volume entry mode</label><input readonly value="Excel import for large data; paste for small grids"></div>
+                <div><label>Scenario lock point</label><input readonly value="Official save before validation"></div>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                Volume data is maintained in Volume Input. Monthly and daily data can use smaller standardized grids, while large per-slot datasets should use Excel import with paginated review. Exercise Setup defines scope and simulation applicability; it does not collect the volume rows.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Shared KPI Scope Split</h3>
+              <table>
+                <thead><tr><th>Carrier</th><th>GBS Site</th><th>Shared KPI Line</th><th>Delivery HC</th><th>Distribution</th></tr></thead>
+                <tbody>
+                  <tr><td>CMA CGM</td><td>MUMBAI-2</td><td>AUSTRALIA</td><td>16.55</td><td>66.44%</td></tr>
+                  <tr><td>CMA CGM</td><td>CHENNAI-1</td><td>AUSTRALIA</td><td>2.27</td><td>9.11%</td></tr>
+                  <tr><td>ANL</td><td>MUMBAI-2</td><td>AUSTRALIA</td><td>1.59</td><td>6.38%</td></tr>
+                  <tr><td>CMA CGM</td><td>MUMBAI-2</td><td>NEW ZEALAND</td><td>3.10</td><td>12.44%</td></tr>
+                  <tr><td>ANL</td><td>CHENNAI-1</td><td>NEW ZEALAND</td><td>1.40</td><td>5.62%</td></tr>
+                  <tr><td colspan="3">Total</td><td>24.91</td><td>100%</td></tr>
+                </tbody>
+              </table>
+              <div class="header-actions" style="justify-content:flex-start;margin-top:14px;">
+                <button class="btn">Add Shared KPI Line</button>
+                <button class="btn">Import Delivery HC Reference</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="config" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Toolkit Configuration</h2>
+              <p>Supervisors define the toolkit names used by their team, map each toolkit to process Level 3, and optionally add process Level 4 / subtasks where more granular TMS capture is needed.</p>
+            </div>
+            <button class="btn primary">Add Toolkit</button>
+          </div>
+
+          <div class="grid wide-left">
+            <div class="panel">
+              <h3>Toolkit To Process Mapping</h3>
+              <table>
+                <thead><tr><th>Toolkit name</th><th>Process Level 3</th><th>Process Level 4 / subtasks</th><th>Assigned agents</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  <tr><td>Bank Rec Manual Check</td><td>BANK RECONCILIATION</td><td>Manual match; RFI follow-up; Posting check</td><td>10</td><td><span class="status good">Active</span></td><td><button class="btn">Edit</button></td></tr>
+                  <tr><td>Bank Rec Auto Exception</td><td>BANK RECONCILIATION</td><td>Exception review; Adjustment posting</td><td>6</td><td><span class="status good">Active</span></td><td><button class="btn">Edit</button></td></tr>
+                  <tr><td>AP Classification Desk</td><td>AP CLASSIFICATION</td><td><span class="status neutral">N/A - PL4 not used</span></td><td>8</td><td><span class="status good">Active</span></td><td><button class="btn">Edit</button></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Toolkit name is the user-facing operating label and should be stored in TMS records and Right Sizing results. Process Level 4 / subtasks are optional and supervisor-configurable; they should not be mandatory for every process.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Add / Edit Toolkit</h3>
+              <div class="field-grid">
+                <div><label>Toolkit name</label><input value="Bank Rec Manual Check"></div>
+                <div><label>Process Level 3</label><select><option>BANK RECONCILIATION</option><option>AP CLASSIFICATION</option><option>BOOKING AMENDMENTS</option></select></div>
+                <div><label>Use Level 4 / subtasks?</label><select><option>Yes - configure list</option><option>No - toolkit maps directly to PL3</option></select></div>
+                <div><label>Default Business Unit</label><select><option>Shipping</option><option>CEVA</option></select></div>
+                <div><label>Assigned team</label><input readonly value="FINANCE - BANK RECONCILIATION - GBS China"></div>
+                <div><label>Agent access source</label><input readonly value="Timesheet assignment + supervisor configuration"></div>
+              </div>
+              <label style="margin-top:12px;">Optional Level 4 / subtask list</label>
+              <textarea>Manual match
+RFI follow-up
+Posting check</textarea>
+              <div class="header-actions" style="justify-content:flex-start;margin-top:12px;">
+                <button class="btn primary">Save Mapping</button>
+                <button class="btn">Download Mapping</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:14px;">
+            <h3>Agent Access Rules</h3>
+            <table>
+              <thead><tr><th>Agent</th><th>Timesheet PL3</th><th>Allowed toolkit(s)</th><th>Visible Level 4 / subtasks</th><th>Restriction logic</th></tr></thead>
+              <tbody>
+                <tr><td>Ravi Kumar</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>Manual match; RFI follow-up; Posting check</td><td>Only configured toolkit under assigned PL3</td></tr>
+                <tr><td>Lin Mei</td><td>BANK RECONCILIATION</td><td>Bank Rec Auto Exception</td><td>Exception review; Adjustment posting</td><td>Only configured toolkit under assigned PL3</td></tr>
+                <tr><td>Zhang Wei</td><td>AP CLASSIFICATION</td><td>AP Classification Desk</td><td>N/A</td><td>Toolkit maps directly to PL3</td></tr>
+              </tbody>
+            </table>
+            <div class="callout" style="margin-top:14px;">
+              Agent TMS dropdowns should only show toolkits and PL3/PL4 values assigned to that agent. This prevents agents from confusing toolkit name with process Level 4 and avoids cross-team data contamination.
+            </div>
+          </div>
+        </div>
+
+        <div id="dashboard" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Dashboard</h2>
+              <p>Management view of current right sizing, capacity gap, SLA health, and latest simulation status.</p>
+            </div>
+            <span class="status warn">Draft scenario</span>
+          </div>
+
+          <div class="grid cols-5">
+            <div class="metric">
+              <div class="label">Right Sizing HC</div>
+              <div class="value">10.4</div>
+              <div class="hint">Scenario output from monthly capacity model</div>
+            </div>
+            <div class="metric">
+              <div class="label">Delivery HC</div>
+              <div class="value">10.0</div>
+              <div class="hint warning">Current delivery staffing baseline</div>
+            </div>
+            <div class="metric">
+              <div class="label">Production Support</div>
+              <div class="value">1.3</div>
+              <div class="hint">FTE deducted from capacity</div>
+            </div>
+            <div class="metric">
+              <div class="label">Slot SLA</div>
+              <div class="value ko">28.8%</div>
+              <div class="hint">Target 90%</div>
+            </div>
+            <div class="metric">
+              <div class="label">Monthly Volume</div>
+              <div class="value">61,223</div>
+              <div class="hint">Latest actual month</div>
+            </div>
+            <div class="metric">
+              <div class="label">Median Cycle Time</div>
+              <div class="value">142s</div>
+              <div class="hint">TMS, last 30 days</div>
+            </div>
+          </div>
+
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Capacity And SLA Summary</h3>
+              <div class="chart">
+                <div class="line" style="top:96px;"></div>
+                <div class="line dashed" style="top:72px;"></div>
+                <div class="bars">
+                  <div class="bar green" style="height:48px;"></div>
+                  <div class="bar green" style="height:96px;"></div>
+                  <div class="bar red" style="height:34px;"></div>
+                  <div class="bar red" style="height:24px;"></div>
+                  <div class="bar red" style="height:66px;"></div>
+                  <div class="bar red" style="height:58px;"></div>
+                </div>
+                <div class="spark">
+                  <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                    <polyline points="20,82 140,52 260,118 380,86 500,88 580,90" fill="none" stroke="#111" stroke-width="3"/>
+                    <circle cx="20" cy="82" r="5" fill="#111"/>
+                    <circle cx="140" cy="52" r="5" fill="#111"/>
+                    <circle cx="260" cy="118" r="5" fill="#111"/>
+                    <circle cx="380" cy="86" r="5" fill="#c8c8c8"/>
+                    <circle cx="500" cy="88" r="5" fill="#c8c8c8"/>
+                    <circle cx="580" cy="90" r="5" fill="#c8c8c8"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="legend">
+                <span class="key"><span class="swatch" style="background:#111;"></span>Volume</span>
+                <span class="key"><span class="swatch" style="background:#0f9f58;"></span>Right-size HC</span>
+                <span class="key"><span class="swatch" style="background:#ff4b3e;"></span>Overcapacity</span>
+                <span class="key"><span class="swatch" style="background:#111;border-top:2px dashed #111;background:transparent;"></span>Min/Max HC</span>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Decision Signals</h3>
+              <table>
+                <tbody>
+                  <tr><td>Monthly aggregate capacity</td><td><span class="status good">OK</span></td></tr>
+                  <tr><td>Production support FTE</td><td>1.3</td></tr>
+                  <tr><td>Daily backlog risk</td><td><span class="status warn">Watch</span></td></tr>
+                  <tr><td>Per-slot SLA</td><td><span class="status bad">Fail</span></td></tr>
+                  <tr><td>Historical volume basis</td><td><span class="status neutral">12 weeks</span></td></tr>
+                  <tr><td>Official version</td><td>Q2 2026 archived</td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Per-slot simulation adds timing constraints. A team can pass aggregate capacity but fail SLA if capacity is not available when volume arrives.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="setup" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Team Setup</h2>
+              <p>Master inputs for team profile, SLA rules, working calendar, availability, and automation. Right Sizing HC is tested in Sizing Simulation.</p>
+            </div>
+            <button class="btn primary">Run Test</button>
+          </div>
+          <div class="steps">
+            <div class="step"><b>1. Team</b><span>Basic team and country setup</span></div>
+            <div class="step"><b>2. SLA</b><span>Turntime, clock, weekend code</span></div>
+            <div class="step"><b>3. Capacity</b><span>Leave, availability, overtime</span></div>
+            <div class="step"><b>4. Baseline</b><span>Inputs feed sizing simulation</span></div>
+          </div>
+          <div class="grid cols-2">
+            <div class="panel">
+              <h3>Basic Info And Headcount</h3>
+              <div class="field-grid">
+                <div><label>Team name</label><input value="FINANCE - BANK RECONCILIATION - GBS China"></div>
+                <div><label>Supervisor</label><input value="Chen Wei"></div>
+                <div><label>Country / GBS center</label><select><option>China</option></select></div>
+                <div><label>Agents &lt;6 months</label><input value="1"></div>
+                <div><label>Agents 6-24 months</label><input value="4"></div>
+                <div><label>Agents 24-48 months</label><input value="3"></div>
+                <div><label>Agents &gt;48 months</label><input value="2"></div>
+                <div><label>Total agents</label><input readonly value="10"></div>
+                <div><label>Average tenure</label><input readonly value="2.1 years"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>SLA And Working Hours</h3>
+              <div class="field-grid">
+                <div><label>SLA turntime</label><input value="36 hours"></div>
+                <div><label>SLA target</label><input value="90%"></div>
+                <div><label>SLA type</label><select><option>Working Hours</option></select></div>
+                <div><label>Weekend code</label><select><option>Sat-Sun off</option></select></div>
+                <div><label>SLA clock start</label><input value="09:00"></div>
+                <div><label>SLA clock end</label><input value="18:00"></div>
+                <div><label>Working hours / day</label><input value="9.0"></div>
+                <div><label>Availability ratio</label><input value="80%"></div>
+                <div><label>Skeleton coverage</label><input value="15%"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Capacity Inputs</h3>
+              <div class="field-grid">
+                <div><label>Paid leave / year</label><input value="18 days"></div>
+                <div><label>Other leave / year</label><input value="5 days"></div>
+                <div><label>Working days / year</label><input readonly value="248"></div>
+                <div><label>Max capacity days</label><input readonly value="225"></div>
+                <div><label>Max daily overtime</label><input value="60 mins"></div>
+                <div><label>Weekend shift FTE</label><input value="1.0"></div>
+                <div><label>Automation ratio</label><input value="8%"></div>
+                <div><label>Production support FTE</label><input readonly value="1.3"></div>
+                <div><label>Daily capacity / agent</label><input readonly value="182 transactions"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Baseline Outputs</h3>
+              <div class="grid cols-2">
+                <div class="metric"><div class="label">Cycle time</div><div class="value">142s</div><div class="hint">TMS-fed, override available</div></div>
+                <div class="metric"><div class="label">Production support</div><div class="value">1.3</div><div class="hint">FTE from support registry</div></div>
+                <div class="metric"><div class="label">Daily capacity / agent</div><div class="value">182</div><div class="hint">Calculated from baseline inputs</div></div>
+                <div class="metric"><div class="label">Working days</div><div class="value">248</div><div class="hint">Calendar and holiday adjusted</div></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Guidance</h3>
+              <div class="callout">
+                The tool automates the calculations, but it does not automatically decide one final Right Sizing HC. Supervisors are still expected to test scenarios, review SLA results, and choose the most appropriate official scenario.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tms" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Embedded TMS</h2>
+              <p>Supervisor view focuses on toolkit-level cycle-time baseline, control chart, and data-quality exceptions. Raw granular records are available by export only.</p>
+            </div>
+            <button class="btn">Download Raw Granular TMS Data</button>
+          </div>
+          <div class="panel" style="margin-bottom:14px;">
+            <h3>TMS Mapping Context</h3>
+            <div class="field-grid">
+              <div><label>Toolkit name</label><select><option>Bank Rec Manual Check</option><option>Bank Rec Auto Exception</option><option>AP Classification Desk</option></select></div>
+              <div><label>Process Level 3</label><input readonly value="BANK RECONCILIATION"></div>
+              <div><label>Process Level 4 / subtask</label><select><option>Manual match</option><option>RFI follow-up</option><option>Posting check</option><option>N/A - no PL4 configured</option></select></div>
+              <div><label>Agent access rule</label><input readonly value="Restricted by timesheet + supervisor configuration"></div>
+            </div>
+            <div class="callout" style="margin-top:14px;">
+              Toolkit selection is required in TMS and is linked to the supervisor's configuration. Level 4 / subtasks are optional child values under the toolkit and should not replace toolkit name in reporting.
+            </div>
+          </div>
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">Median cycle time</div><div class="value">142s</div><div class="hint">Rolling 30-day median</div></div>
+            <div class="metric"><div class="label">Accepted records</div><div class="value">412</div><div class="hint">After outlier exclusion</div></div>
+            <div class="metric"><div class="label">Volume sampled</div><div class="value warning">76%</div><div class="hint">Target >= 80% of week volume</div></div>
+            <div class="metric"><div class="label">Sample week</div><div class="value">W11</div><div class="hint">39.6k / 52.0k volume</div></div>
+          </div>
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Cycle Time Control Chart</h3>
+              <div class="control-chart">
+                <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                  <line x1="20" y1="45" x2="580" y2="45" stroke="#d93025" stroke-dasharray="5 5" stroke-width="2"/>
+                  <line x1="20" y1="92" x2="580" y2="92" stroke="#0f6b78" stroke-width="2"/>
+                  <line x1="20" y1="140" x2="580" y2="140" stroke="#d93025" stroke-dasharray="5 5" stroke-width="2"/>
+                  <polyline points="20,96 70,88 120,92 170,84 220,100 270,90 320,86 370,110 420,78 470,94 520,89 580,91" fill="none" stroke="#111" stroke-width="3"/>
+                  <circle cx="370" cy="110" r="5" fill="#d98b16"/>
+                  <circle cx="420" cy="78" r="5" fill="#d98b16"/>
+                </svg>
+              </div>
+              <div class="legend">
+                <span class="key"><span class="swatch" style="background:#111;"></span>Daily median</span>
+                <span class="key"><span class="swatch" style="background:#0f6b78;"></span>Rolling median</span>
+                <span class="key"><span class="swatch" style="background:#d93025;"></span>Control limit</span>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>TMS Data Quality</h3>
+              <table>
+                <thead><tr><th>Check</th><th>Result</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Toolkit mapping</td><td>Bank Rec Manual Check -> BANK RECONCILIATION</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Volume-based sample coverage</td><td>39.6k / 52.0k weekly volume = 76%</td><td><span class="status warn">Explain</span></td></tr>
+                  <tr><td>Minimum threshold</td><td>Target >= 80% of selected week's volume</td><td><span class="status warn">Below target</span></td></tr>
+                  <tr><td>Outlier exclusion</td><td>14 records excluded</td><td><span class="status neutral">Applied</span></td></tr>
+                  <tr><td>Raw granular data availability</td><td>Download only</td><td><span class="status good">Available</span></td></tr>
+                </tbody>
+              </table>
+              <div class="modal-card" style="margin-top:14px;">
+                <h4>Exception explanation required</h4>
+                <p style="margin:0 0 10px;color:#6c4d12;">TMS sample covers less than 80% of the selected week's volume. Please provide a reason before final submission.</p>
+                <textarea placeholder="Example: campaign excluded low-risk auto-cleared cases that were not manually timed."></textarea>
+                <div class="header-actions" style="justify-content:flex-start;margin-top:10px;">
+                  <button class="btn primary">Save Explanation</button>
+                  <button class="btn">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="support" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Production Support</h2>
+              <p>Capture non-transactional workload by standard category and activity. These rows feed a separate Production Support repository for HO analysis and charting.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn">Download Raw Support Data</button>
+              <button class="btn primary">Add Row</button>
+            </div>
+          </div>
+          <div class="grid wide-right">
+            <div class="panel">
+              <h3>Support FTE Summary</h3>
+              <div class="metric"><div class="label">Total support FTE</div><div class="value">1.30</div><div class="hint">Synced to Team Setup</div></div>
+              <div class="metric" style="margin-top:12px;"><div class="label">Annual support hours</div><div class="value">2,106</div><div class="hint">All rows combined</div></div>
+              <div class="callout" style="margin-top:14px;">
+                Production Support FTE remains deducted from available production capacity, but detailed rows are stored separately so HO can analyze support workload by category, site, toolkit, and process.
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Workload Registry</h3>
+              <div class="field-grid" style="margin-bottom:12px;">
+                <div><label>Standard category</label><select><option>Communication</option><option>Operational Support</option><option>Quality Control</option><option>Reporting</option><option>Small Process</option><option>Training</option><option>Tool Support</option><option>Project Support</option><option>Performance Monitoring</option></select></div>
+                <div><label>Activity</label><input placeholder="Free text activity name"></div>
+              </div>
+              <table>
+                <thead><tr><th>Category</th><th>Activity</th><th>Frequency</th><th>Volume</th><th>UOM of Volume</th><th>Mins / unit</th><th>Hours / year</th><th>FTE</th><th>Comments</th></tr></thead>
+                <tbody>
+                  <tr><td>Quality Control</td><td>Case audit</td><td>Weekly</td><td>80</td><td>Cases</td><td>12</td><td>832</td><td>0.51</td><td>Rotational QA sampling</td></tr>
+                  <tr><td>Reporting</td><td>SKPI pack</td><td>Monthly</td><td>4</td><td>Packs</td><td>180</td><td>144</td><td>0.09</td><td>Includes leadership review prep</td></tr>
+                  <tr><td>Communication</td><td>Client query support</td><td>Daily</td><td>12</td><td>Queries</td><td>15</td><td>744</td><td>0.46</td><td>Business follow-up outside core production</td></tr>
+                  <tr><td>Training</td><td>New joiner coaching</td><td>Weekly</td><td>6</td><td>Sessions</td><td>45</td><td>234</td><td>0.14</td><td>Initial nesting support</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="calendar" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Calendar And Holidays</h2>
+              <p>Public holidays are generated by country by default. Supervisors only need to maintain the holiday list and any local custom overrides.</p>
+            </div>
+            <button class="btn primary">Add Custom Holiday</button>
+          </div>
+          <div class="panel">
+            <h3>Holiday List</h3>
+            <div class="field-grid" style="margin-bottom:12px;">
+              <div><label>Country baseline</label><select><option>China auto-generated</option><option>India auto-generated</option><option>Philippines auto-generated</option></select></div>
+              <div><label>Baseline source</label><input readonly value="System calendar"></div>
+              <div><label>Custom override</label><select><option>Allowed before official submission</option><option>Locked after official submission</option></select></div>
+              <div><label>Effect on simulation</label><input readonly value="Reduces working-day capacity"></div>
+            </div>
+            <table>
+              <thead><tr><th>Date</th><th>Description</th><th>Country</th><th>Source</th><th>Simulation treatment</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>01 May 2026</td><td>Labor Day</td><td>China</td><td><span class="status good">Auto</span></td><td>Non-working day</td><td><button class="btn">Override</button></td></tr>
+                <tr><td>19 Jun 2026</td><td>Dragon Boat Festival</td><td>China</td><td><span class="status good">Auto</span></td><td>Non-working day</td><td><button class="btn">Override</button></td></tr>
+                <tr><td>01 Oct 2026</td><td>National Day</td><td>China</td><td><span class="status good">Auto</span></td><td>Non-working day</td><td><button class="btn">Override</button></td></tr>
+                <tr><td>15 Oct 2026</td><td>Local site closure</td><td>China</td><td><span class="status warn">Custom</span></td><td>Non-working day</td><td><button class="btn">Edit</button></td></tr>
+              </tbody>
+            </table>
+            <div class="callout" style="margin-top:14px;">
+              The tool should not require supervisors to manage a visual calendar. They only maintain exceptions to the system-generated holiday list; the back end applies those dates in daily and per-slot capacity calculations.
+            </div>
+          </div>
+        </div>
+
+        <div id="volume" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Volume Input</h2>
+              <p>Supervisors maintain monthly, daily, and per-slot volume in separate views. Large datasets are imported from Excel, then reviewed and corrected in paginated tables.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn">Download Template</button>
+              <button class="btn primary">Import Excel</button>
+            </div>
+          </div>
+          <div class="tabs">
+            <span class="tab active">Monthly</span>
+            <span class="tab">Daily</span>
+            <span class="tab">Per-slot</span>
+          </div>
+
+          <div class="grid cols-2">
+            <div class="panel">
+              <h3>Monthly Volume View</h3>
+              <div class="header-actions" style="justify-content:flex-start;margin-bottom:12px;">
+                <span class="status good">Monthly table valid</span>
+                <button class="btn">Paste Monthly Table</button>
+                <button class="btn">Import Excel</button>
+                <button class="btn">Validate Rows</button>
+              </div>
+              <table>
+                <thead><tr><th>Month</th><th>Volume</th><th>Editable correction</th><th>Source</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Jul 2026</td><td>49,800</td><td><input value="49,800"></td><td>Forecasted</td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>Aug 2026</td><td>51,200</td><td><input value="51,200"></td><td>Forecasted</td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>Sep 2026</td><td>58,900</td><td><input value="58,900"></td><td>Forecasted</td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>Oct 2026</td><td>61,400</td><td><input value="61,400"></td><td>Forecasted</td><td><span class="status warn">Review spike</span></td></tr>
+                </tbody>
+              </table>
+              <div class="pagination">
+                <span>Showing months 1-12 of forecast horizon</span>
+                <span><button class="btn">Previous</button> <button class="btn">Next</button></span>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                Monthly volume is the level used for monthly sizing. The model can generate future forecasted volume in the back end, but supervisors only see and validate the resulting month-level volumes.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Daily Volume View</h3>
+              <div class="header-actions" style="justify-content:flex-start;margin-bottom:12px;">
+                <span class="status warn">1 week mismatch</span>
+                <button class="btn">Paste Daily Table</button>
+                <button class="btn">Import Excel</button>
+                <button class="btn">Validate Rows</button>
+              </div>
+              <table>
+                <thead><tr><th>Date</th><th>Day</th><th>Volume</th><th>Editable correction</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>09 Mar 2026</td><td>Monday</td><td>7,860</td><td><input value="7,860"></td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>10 Mar 2026</td><td>Tuesday</td><td>8,240</td><td><input value="8,240"></td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>11 Mar 2026</td><td>Wednesday</td><td>--</td><td><input value="7,980"></td><td><span class="status warn">Corrected</span></td></tr>
+                  <tr><td>12 Mar 2026</td><td>Thursday</td><td>8,105</td><td><input value="8,105"></td><td><span class="status good">Valid</span></td></tr>
+                </tbody>
+              </table>
+              <div class="pagination">
+                <span>Showing rows 1-50 of 366 daily rows</span>
+                <span><button class="btn">Previous</button> <button class="btn">Next</button></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Per-slot Volume View</h3>
+              <div class="field-grid" style="margin-bottom:12px;">
+                <div><label>Per-slot input mode</label><select><option>Use weekly slot distribution</option><option>Use actual data for one specific week</option></select></div>
+                <div><label>Target week</label><select><option>Week of 09 Mar 2026</option><option>Week of 16 Mar 2026</option></select></div>
+                <div><label>Target weekly volume</label><input value="49,789"></div>
+                <div><label>Historical per-slot coverage</label><input readonly value="12 weeks imported"></div>
+              </div>
+              <div class="header-actions" style="justify-content:flex-start;margin-bottom:12px;">
+                <span class="status good">Per-slot Excel imported</span>
+                <button class="btn">Import Historical Slots</button>
+                <button class="btn">Import Actual Target Week</button>
+                <button class="btn">Validate Rows</button>
+              </div>
+              <table>
+                <thead><tr><th>Date</th><th>Slot</th><th>Imported volume</th><th>Editable correction</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>09 Mar 2026</td><td>09:00-09:30</td><td>1,245</td><td><input value="1,245"></td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>09 Mar 2026</td><td>09:30-10:00</td><td>1,046</td><td><input value="1,046"></td><td><span class="status good">Valid</span></td></tr>
+                  <tr><td>09 Mar 2026</td><td>10:00-10:30</td><td>--</td><td><input value="980"></td><td><span class="status warn">Corrected</span></td></tr>
+                  <tr><td>09 Mar 2026</td><td>10:30-11:00</td><td>1,102</td><td><input value="1,102"></td><td><span class="status good">Valid</span></td></tr>
+                </tbody>
+              </table>
+              <div class="pagination">
+                <span>Showing rows 1-50 of 3,360 imported slot rows</span>
+                <span><button class="btn">Previous</button> <button class="btn">Next</button></span>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                If the supervisor selects weekly slot distribution, they import as many historical per-slot weeks as possible and enter a target week plus total weekly volume. The back end calculates the simulated volume for each slot of that target week. If the supervisor selects actual target week data, the imported target-week per-slot rows are used directly.
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Validation Checks</h3>
+              <table>
+                <thead><tr><th>Check</th><th>Result</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Required columns present</td><td>5 / 5</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Duplicate periods</td><td>0 found</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Blank volume cells</td><td>0 found</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Invalid date / slot labels</td><td>2 rows</td><td><span class="status warn">Review</span></td></tr>
+                  <tr><td>Negative volume rows</td><td>0 found</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Abnormal volume spike vs history</td><td>1 row</td><td><span class="status warn">Review</span></td></tr>
+                  <tr><td>Daily total vs monthly total</td><td>Week 11 mismatch 1.8%</td><td><span class="status warn">Review</span></td></tr>
+                  <tr><td>Per-slot total vs daily total</td><td>7 / 7 days aligned</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Historical slot sample</td><td>12 weeks imported</td><td><span class="status good">Pass</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Validation should reconcile monthly, daily, and per-slot totals for the same covered period before the data is accepted. If any mismatch remains, the supervisor must either correct the rows or provide an explanation that is carried to the official submission risk field.
+              </div>
+              <div class="modal-card" style="margin-top:14px;">
+                <h4>Volume mismatch explanation required</h4>
+                <p style="margin:0 0 10px;color:#6c4d12;">Daily total does not reconcile with monthly total for Week 11. Please correct the imported rows or provide a reason.</p>
+                <textarea placeholder="Example: one day includes reprocessed backlog volume already counted in prior month."></textarea>
+                <div class="header-actions" style="justify-content:flex-start;margin-top:10px;">
+                  <button class="btn primary">Save Explanation</button>
+                  <button class="btn">Correct Rows</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="panel" style="margin-top:14px;">
+            <h3>Embedded Help</h3>
+            <table>
+              <thead><tr><th>Support item</th><th>Purpose</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Template guide</td><td>Explain required column format before import or paste</td><td><span class="status good">Available</span></td></tr>
+                <tr><td>Validation hints</td><td>Explain why rows failed and how to fix them</td><td><span class="status good">Available</span></td></tr>
+                <tr><td>Quarterly RST walkthrough</td><td>Guide supervisors through the end-to-end exercise flow</td><td><span class="status neutral">Planned</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="monthly" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Sizing Simulation</h2>
+              <p>Monthly and daily results are reviewed in one place so users can adjust Right Sizing HC and compare scenario impact immediately.</p>
+            </div>
+            <button class="btn primary">Run Simulation</button>
+          </div>
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">Right Sizing HC input</div><div class="value">8.6</div><div class="hint">Editable scenario value</div></div>
+            <div class="metric"><div class="label">Forecasted volume</div><div class="value">49.8k</div><div class="hint">Jul 2026 sizing input</div></div>
+            <div class="metric"><div class="label">Daily SLA status</div><div class="value warning">Review</div><div class="hint">89.4% vs 90% target</div></div>
+            <div class="metric"><div class="label">Capacity creation</div><div class="value ok">+0.1</div><div class="hint">Delivery HC - Right Sizing HC - Support</div></div>
+          </div>
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Scenario Inputs</h3>
+              <div class="field-grid">
+                <div><label>Scenario</label><select><option>S5 candidate</option><option>S1 baseline</option><option>S2 higher HC</option></select></div>
+                <div><label>Right Sizing HC</label><input value="8.6"></div>
+                <div><label>Shift setup</label><select><option>2 shifts</option><option>1 shift</option></select></div>
+                <div><label>Forecast period</label><input readonly value="Jul-Sep 2026"></div>
+                <div><label>Production support FTE</label><input readonly value="1.3"></div>
+              </div>
+              <div class="callout" style="margin-top:14px;">
+                Right Sizing HC is adjusted here, not in Team Setup. Users can test several scenarios and save one official version after reviewing monthly, daily, and slot results.
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Forecasted Volume</h3>
+              <table>
+                <thead><tr><th>Month</th><th>Forecasted volume</th><th>Used in sizing</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Jul 2026</td><td>49,800</td><td>Yes</td><td><span class="status good">Ready</span></td></tr>
+                  <tr><td>Aug 2026</td><td>51,200</td><td>Yes</td><td><span class="status good">Ready</span></td></tr>
+                  <tr><td>Sep 2026</td><td>58,900</td><td>Yes</td><td><span class="status good">Ready</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Forecasting runs in the back end. Users only see the future volumes that feed sizing calculations.
+              </div>
+            </div>
+          </div>
+          <div class="grid cols-2" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Monthly Result</h3>
+              <table>
+                <thead><tr><th>Month</th><th>Forecasted volume</th><th>Right Sizing HC</th><th>Capacity creation</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Jul 2026</td><td>49,800</td><td>8.6</td><td><span class="ok">+0.1</span></td><td><span class="status good">OK</span></td></tr>
+                  <tr><td>Aug 2026</td><td>51,200</td><td>8.6</td><td><span class="ok">+0.1</span></td><td><span class="status good">OK</span></td></tr>
+                  <tr><td>Sep 2026</td><td>58,900</td><td>8.6</td><td><span class="ko">-0.4</span></td><td><span class="status warn">Review</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel">
+              <h3>Daily Result</h3>
+              <table>
+                <thead><tr><th>Metric</th><th>Result</th><th>Status</th><th>Risk</th></tr></thead>
+                <tbody>
+                  <tr><td>Days meeting SLA</td><td>51 / 57 working days</td><td><span class="status warn">Review</span></td><td>TMS sample coverage</td></tr>
+                  <tr><td>Peak backlog</td><td>1,238</td><td><span class="status warn">Watch</span></td><td>Volume mismatch</td></tr>
+                  <tr><td>Backlog aged &gt;48 hrs</td><td>0 avg/day</td><td><span class="status good">OK</span></td><td>None</td></tr>
+                </tbody>
+              </table>
+              <div class="modal-card" style="margin-top:14px;">
+                <h4>Risk explanation captured</h4>
+                <p style="margin:0 0 10px;color:#6c4d12;">This scenario has data-quality risks. User explanations will be carried into the final Right Sizing submission.</p>
+                <textarea>One TMS participant was excluded due to long leave. Week 11 volume mismatch relates to prior-month backlog reprocessing.</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="slot" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Slot Simulation</h2>
+              <p>Validate shift timing against 30-minute arrival volume, theoretical FTE need, cumulative TAT, and SLA pass/fail.</p>
+            </div>
+            <button class="btn primary">Run Slot Simulation</button>
+          </div>
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">TAT on period</div><div class="value ko">28.82%</div><div class="hint">Target 90%</div></div>
+            <div class="metric"><div class="label">Actual vs theoretical</div><div class="value">109%</div><div class="hint">Capacity exists, timing fails</div></div>
+            <div class="metric"><div class="label">Shift setup</div><div class="value">1</div><div class="hint">09:00, 9 hours</div></div>
+            <div class="metric"><div class="label">Applicability</div><div class="value">On</div><div class="hint">Calendar SLA <= 24h or business-hours SLA <= 8h</div></div>
+          </div>
+          <div class="callout" style="margin-top:14px;">
+            If the exercise SLA is above the per-slot trigger threshold, this module should be disabled and the user should be directed to Sizing Simulation. VolSlot is designed for short SLA cases where intraday timing changes the result.
+          </div>
+          <div class="grid wide-right" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Shift Inputs</h3>
+              <table>
+                <thead><tr><th></th><th>Shift 1</th><th>Shift 2</th><th>Shift 3</th></tr></thead>
+                <tbody>
+                  <tr><td>Start</td><td>09:00</td><td>--</td><td>--</td></tr>
+                  <tr><td>Duration</td><td>9.0h</td><td>--</td><td>--</td></tr>
+                  <tr><td>Capacity FTE</td><td>10.0</td><td>--</td><td>--</td></tr>
+                  <tr><td>Weekend</td><td>1</td><td>--</td><td>--</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel">
+              <h3>Per-Shift FTE Available vs Theoretical FTE Needed</h3>
+              <div class="slot-chart">
+                <div class="axis-label" style="left:14px;top:18px;">FTE</div>
+                <div class="axis-label" style="right:12px;top:18px;">TAT ratio</div>
+                <div class="slot-plot">
+                  <svg viewBox="0 0 1000 210" preserveAspectRatio="none" aria-hidden="true">
+                    <g stroke="#e4e8ec" stroke-width="1">
+                      <line x1="0" y1="18" x2="1000" y2="18"/>
+                      <line x1="0" y1="60" x2="1000" y2="60"/>
+                      <line x1="0" y1="102" x2="1000" y2="102"/>
+                      <line x1="0" y1="144" x2="1000" y2="144"/>
+                      <line x1="0" y1="186" x2="1000" y2="186"/>
+                    </g>
+                    <g opacity=".88">
+                      <rect x="24" y="96" width="54" height="90" fill="#bceaf5"/>
+                      <rect x="78" y="96" width="54" height="90" fill="#eec7eb"/>
+                      <rect x="150" y="96" width="54" height="90" fill="#bceaf5"/>
+                      <rect x="204" y="96" width="54" height="90" fill="#eec7eb"/>
+                      <rect x="352" y="96" width="54" height="90" fill="#bceaf5"/>
+                      <rect x="406" y="44" width="26" height="142" fill="#eec7eb"/>
+                      <rect x="432" y="96" width="54" height="90" fill="#eec7eb"/>
+                      <rect x="552" y="96" width="54" height="90" fill="#bceaf5"/>
+                      <rect x="606" y="44" width="26" height="142" fill="#eec7eb"/>
+                      <rect x="632" y="96" width="54" height="90" fill="#eec7eb"/>
+                      <rect x="752" y="96" width="54" height="90" fill="#bceaf5"/>
+                      <rect x="806" y="44" width="26" height="142" fill="#eec7eb"/>
+                      <rect x="832" y="96" width="54" height="90" fill="#eec7eb"/>
+                      <rect x="930" y="96" width="54" height="90" fill="#bceaf5"/>
+                    </g>
+                    <polyline points="0,8 120,8 240,8 360,8 480,8 600,8 720,8 840,8 920,9 950,11 980,11 1000,9" fill="none" stroke="#0b4e25" stroke-width="3"/>
+                    <polyline points="10,178 34,72 52,84 72,116 92,184 126,186 148,186 166,156 184,36 196,92 214,62 236,122 258,186 310,186 328,172 350,186 374,144 398,82 418,138 442,88 466,150 488,186 528,186 548,166 568,104 588,72 608,40 628,74 648,88 668,116 688,186 730,186 752,112 772,86 792,72 812,40 832,78 852,74 872,122 892,186 930,186 950,166 970,126 990,82 1000,142" fill="none" stroke="#111" stroke-width="1.4" stroke-dasharray="3 3"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="legend">
+                <span class="key"><span class="swatch" style="background:var(--cyan);"></span>Shift 1 FTE</span>
+                <span class="key"><span class="swatch" style="background:var(--pink);"></span>Shift 2 FTE</span>
+                <span class="key"><span class="swatch" style="background:#111;"></span>Theoretical FTE</span>
+                <span class="key"><span class="swatch" style="background:#0b4e25;"></span>Cumulative daily TAT</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="scenarios" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Scenario Comparison</h2>
+              <p>Scenario comparison is the what-if workspace: users compare alternative Right Sizing HC and shift assumptions, then choose one scenario to save as the official RST record.</p>
+            </div>
+            <button class="btn primary">New Scenario</button>
+          </div>
+          <div class="panel">
+            <h3>Scenario Matrix</h3>
+            <table>
+              <thead><tr><th>Scenario</th><th>Toolkit name</th><th>Right Sizing HC</th><th>Production Support</th><th>Shift setup</th><th>Monthly SLA</th><th>Daily SLA</th><th>Per-slot SLA</th><th>Capacity Creation</th><th>Risk</th><th>Decision</th></tr></thead>
+              <tbody>
+                <tr><td>S1</td><td>Bank Rec Manual Check</td><td>10.0</td><td>1.3</td><td>1 shift</td><td><span class="status good">OK</span></td><td><span class="status bad">Failed</span></td><td><span class="status bad">Failed</span></td><td><span class="ko">-1.3</span></td><td>SLA fail</td><td><span class="status bad">Not official</span></td></tr>
+                <tr><td>S2</td><td>Bank Rec Manual Check</td><td>16.5</td><td>1.3</td><td>1 shift</td><td><span class="status good">OK</span></td><td><span class="status good">OK</span></td><td><span class="status good">OK</span></td><td><span class="ko">-7.8</span></td><td>High capacity need</td><td><span class="status warn">Review</span></td></tr>
+                <tr><td>S3</td><td>Bank Rec Manual Check</td><td>10.0</td><td>1.3</td><td>2 shifts</td><td><span class="status good">OK</span></td><td><span class="status bad">Failed</span></td><td><span class="status bad">Failed</span></td><td><span class="ko">-1.3</span></td><td>SLA fail</td><td><span class="status bad">Not official</span></td></tr>
+                <tr><td>S4</td><td>Bank Rec Manual Check</td><td>8.5</td><td>1.3</td><td>1 shift</td><td><span class="status warn">Needs review</span></td><td><span class="status good">OK</span></td><td><span class="status neutral">N/A</span></td><td><span class="ok">+0.2</span></td><td>Volume mismatch</td><td><span class="status warn">Needs reason</span></td></tr>
+                <tr><td>S5</td><td>Bank Rec Manual Check</td><td>8.6</td><td>1.3</td><td>2 shifts</td><td><span class="status good">OK</span></td><td><span class="status good">OK</span></td><td><span class="status good">OK</span></td><td><span class="ok">+0.1</span></td><td>TMS sample coverage</td><td><span class="status good">Candidate</span></td></tr>
+              </tbody>
+            </table>
+            <div class="callout" style="margin-top:14px;">
+              Status logic: OK means the scenario meets the target SLA; Failed means it is below target; Needs review means the result depends on a data-quality exception or required user explanation; N/A means per-slot SLA is not applicable because the PL3 SLA is above 24 calendar hours or above 8 business hours. Capacity Creation = Delivery HC - Right Sizing HC - Production Support FTE.
+            </div>
+          </div>
+          <div class="grid cols-3" style="margin-top:14px;">
+            <div class="panel"><h3>Selected Scenario</h3><div class="metric"><div class="label">S5</div><div class="value ok">OK</div><div class="hint">Monthly, daily, and per-slot SLA pass</div></div><button class="btn primary" style="margin-top:12px;">Save As Official</button></div>
+            <div class="panel"><h3>Official Save Package</h3><table><tbody><tr><td>PL3</td><td>BANK RECONCILIATION</td></tr><tr><td>Toolkit name</td><td>Bank Rec Manual Check</td></tr><tr><td>Forecasted volume period</td><td>Jul-Sep 2026</td></tr><tr><td>Right Sizing HC</td><td>8.6</td></tr><tr><td>Production Support</td><td>1.3</td></tr><tr><td>Capacity Creation</td><td>+0.1</td></tr><tr><td>Risk</td><td>TMS sample coverage</td></tr><tr><td>User explanation</td><td>TMS sample covers 76% of weekly volume; unmapped volume relates to auto-cleared cases not manually timed.</td></tr></tbody></table></div>
+            <div class="panel"><h3>Validation Submission</h3><div class="callout">Saving a scenario as official locks its assumptions and sends the selected RST record into the validation workflow.</div><table style="margin-top:12px;"><tbody><tr><td>Next step</td><td>Center Delivery Head</td></tr><tr><td>Current owner</td><td>xxx</td></tr><tr><td>Notification</td><td>HO Transformation Team after validation</td></tr></tbody></table><div class="header-actions" style="justify-content:flex-start;margin-top:14px;"><button class="btn">Preview Submission</button><button class="btn">Submit For Validation</button></div></div>
+          </div>
+        </div>
+
+        <div id="reports" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Official Submission Package</h2>
+              <p>One consolidated summary is generated from the official scenario the supervisor chooses to submit. Approvers use this same package to approve or return the record.</p>
+            </div>
+            <button class="btn primary">Download Submission Summary</button>
+          </div>
+
+          <div class="grid wide-left">
+            <div class="panel">
+              <h3>Submitted Scenario Summary</h3>
+              <table>
+                <tbody>
+                  <tr><td>Exercise</td><td>RST-Q3-CHN-001 · BANK RECONCILIATION</td></tr>
+                  <tr><td>Toolkit name</td><td>Bank Rec Manual Check</td></tr>
+                  <tr><td>Official scenario</td><td>S5 · 2 shifts · Jul-Sep 2026</td></tr>
+                  <tr><td>Delivery HC</td><td>10.0</td></tr>
+                  <tr><td>Right Sizing HC</td><td>8.6</td></tr>
+                  <tr><td>Production Support</td><td>1.3</td></tr>
+                  <tr><td>Capacity Creation</td><td><span class="ok">+0.1</span></td></tr>
+                  <tr><td>SLA result</td><td><span class="status good">Monthly, daily, and per-slot pass</span></td></tr>
+                  <tr><td>Risk</td><td><span class="status warn">TMS sample coverage</span></td></tr>
+                  <tr><td>User explanation</td><td>TMS sample covers 76% of weekly volume; unmapped volume relates to auto-cleared cases not manually timed.</td></tr>
+                </tbody>
+              </table>
+              <div class="header-actions" style="justify-content:flex-start;margin-top:14px;">
+                <button class="btn">Preview Summary</button>
+                <button class="btn">Download PDF</button>
+                <button class="btn">Download Excel Annex</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Package Contents</h3>
+              <table>
+                <thead><tr><th>Section</th><th>Included for approver review</th></tr></thead>
+                <tbody>
+                  <tr><td>Process identity</td><td>GBS, domain, PL1/PL2/PL3, toolkit name, optional PL4/subtask scope, Shared KPI line scope</td></tr>
+                  <tr><td>Core sizing result</td><td>Delivery HC, Right Sizing HC, support FTE, capacity creation</td></tr>
+                  <tr><td>Simulation evidence</td><td>Monthly result, daily result, and per-slot result if applicable</td></tr>
+                  <tr><td>Input evidence</td><td>TMS median/control chart, volume validation, holiday overrides</td></tr>
+                  <tr><td>Exceptions</td><td>Risk flags and supervisor explanations</td></tr>
+                  <tr><td>History</td><td>Submitter, timestamp, version, and audit log</td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                There should not be separate leadership, calculation, and official-version downloads in the supervisor UI. The system generates one official submission package, with PDF summary and Excel annex available from the same action.
+              </div>
+            </div>
+          </div>
+          <div class="panel" style="margin-top:14px;">
+            <h3>Validation Tracker</h3>
+            <table>
+              <thead><tr><th>Step</th><th>Owner</th><th>Status</th><th>Aging</th></tr></thead>
+              <tbody>
+                <tr><td>Center Delivery Head</td><td>xxx</td><td><span class="status warn">Current</span></td><td>2 days</td></tr>
+                <tr><td>Local Transformation Head</td><td>xxx</td><td><span class="status neutral">Waiting</span></td><td>--</td></tr>
+                <tr><td>HO Transformation Team notification</td><td>System</td><td><span class="status neutral">After validation</span></td><td>--</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel" style="margin-top:14px;">
+            <h3>Audit Log</h3>
+            <table>
+              <thead><tr><th>Time</th><th>User</th><th>Module</th><th>Action</th><th>Detail</th></tr></thead>
+              <tbody>
+                <tr><td>25 May 10:12</td><td>Ferenc</td><td>Slot Simulation</td><td>Run</td><td>Scenario S1 executed</td></tr>
+                <tr><td>25 May 10:03</td><td>Tulika Hathi</td><td>Volume Input</td><td>Excel import</td><td>12-week slot history imported, paginated, and validated</td></tr>
+                <tr><td>24 May 16:44</td><td>Allen</td><td>Team Setup</td><td>Update</td><td>Shift duration changed to 9h</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll(".nav button");
+    const screens = document.querySelectorAll(".screen");
+
+    function showScreen(screenId) {
+      buttons.forEach((item) => item.classList.remove("active"));
+      screens.forEach((screen) => screen.classList.remove("active"));
+      const navButton = document.querySelector(`.nav button[data-screen="${screenId}"]`);
+      const screen = document.getElementById(screenId);
+      if (navButton) navButton.classList.add("active");
+      if (screen) screen.classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        showScreen(button.dataset.screen);
+      });
+    });
+
+    document.querySelectorAll("[data-jump]").forEach((button) => {
+      button.addEventListener("click", () => {
+        showScreen(button.dataset.jump);
+      });
+    });
+  </script>
+</body>
+</html>

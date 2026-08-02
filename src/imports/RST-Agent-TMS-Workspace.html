@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RST Agent TMS Workspace - Ferenc Wang</title>
+  <style>
+    :root {
+      --navy: #123447;
+      --teal: #0f6b78;
+      --teal-2: #e7f5f7;
+      --ink: #17212b;
+      --muted: #667380;
+      --line: #d7dee5;
+      --bg: #f4f7f9;
+      --panel: #ffffff;
+      --good: #0f9f58;
+      --warn: #d98b16;
+      --bad: #d93025;
+      --soft: #edf3f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: var(--navy);
+      color: #fff;
+      padding: 18px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--teal);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 15px; }
+    .brand span { color: #b9c8d2; font-size: 12px; }
+
+    .byline {
+      color: #b9c8d2;
+      font-size: 12px;
+      padding: 0 8px 14px;
+      line-height: 1.45;
+    }
+
+    .nav button {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: rgba(255,255,255,.12);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 10px;
+      text-align: left;
+      font: inherit;
+      margin: 2px 0 14px;
+      cursor: default;
+    }
+
+    .ico {
+      width: 22px;
+      text-align: center;
+      color: #9bd1d9;
+      font-weight: 700;
+    }
+
+    .scope-card {
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 8px;
+      background: rgba(255,255,255,.08);
+      padding: 14px;
+      margin: 10px 8px 0;
+    }
+
+    .scope-card h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+    }
+
+    .scope-card p {
+      margin: 0 0 8px;
+      color: #d6e3ea;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .scope-list {
+      margin: 0;
+      padding-left: 18px;
+      color: #d6e3ea;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .project-title h1 {
+      margin: 0 0 3px;
+      font-size: 20px;
+    }
+
+    .project-title div {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .content {
+      padding: 22px 24px 40px;
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .page-head h2 {
+      margin: 0 0 5px;
+      font-size: 24px;
+    }
+
+    .page-head p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .wide-left { grid-template-columns: 1.45fr .8fr; }
+
+    .panel,
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .panel {
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .metric {
+      padding: 14px;
+      min-height: 98px;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 9px;
+    }
+
+    .metric .value {
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .metric .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 7px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 9px 10px;
+      font: inherit;
+      background: #fff;
+    }
+
+    input[readonly] {
+      background: #f7f9fb;
+      color: #50616f;
+    }
+
+    textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 9px 12px;
+      font: inherit;
+      min-height: 38px;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      border-color: var(--teal);
+      background: var(--teal);
+      color: #fff;
+    }
+
+    .btn.warn {
+      border-color: #f0c47d;
+      background: #fff6e7;
+      color: #946210;
+    }
+
+    .action-strip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #edf1f4;
+      color: #54616d;
+    }
+
+    .status.good {
+      background: #e8f7ef;
+      color: #11814a;
+    }
+
+    .status.warn {
+      background: #fff4e2;
+      color: #a56a11;
+    }
+
+    .status.bad {
+      background: #fdeaea;
+      color: #b53a32;
+    }
+
+    .callout {
+      border-left: 4px solid var(--teal);
+      background: var(--teal-2);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      line-height: 1.45;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      background: #f8fafb;
+    }
+
+    .step-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .step b {
+      min-width: 58px;
+      color: var(--navy);
+    }
+
+    .soft-box {
+      background: #f8fafb;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      aside { padding-bottom: 8px; }
+      .cols-4,
+      .cols-2,
+      .wide-left,
+      .field-grid { grid-template-columns: 1fr; }
+      header,
+      .page-head { flex-direction: column; align-items: flex-start; }
+      .content { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <div class="logo">RST</div>
+        <div>
+          <strong>Agent Workspace</strong>
+          <span>TMS-only login view</span>
+        </div>
+      </div>
+
+      <div class="byline">
+        Simplified interface for agents who only participate in timing campaigns. This view is the intended post-SSO destination for `Agent / TMS Participant` users.
+      </div>
+
+      <div class="nav">
+        <button class="active"><span class="ico">01</span>TMS Session</button>
+      </div>
+
+      <div class="scope-card">
+        <h3>Access Scope</h3>
+        <p>What this user can do:</p>
+        <ul class="scope-list">
+          <li>Start, pause, resume, and end timing sessions</li>
+          <li>Select only assigned toolkit, PL3, and optional PL4/subtask values</li>
+          <li>Capture reference, volume, and optional remarks</li>
+          <li>Review own recent session history</li>
+        </ul>
+        <p style="margin-top:12px;">What this user should not see:</p>
+        <ul class="scope-list">
+          <li>Exercise setup and volume input</li>
+          <li>Simulation, approvals, and governance views</li>
+          <li>Repository or benchmark data</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main>
+      <header>
+        <div class="project-title">
+          <h1>TMS Agent Workspace</h1>
+          <div>Embedded RST TMS · campaign-based timing capture · simplified agent view</div>
+        </div>
+        <div class="header-actions">
+          <span class="status good">TMS-only access</span>
+          <span class="status">Shipping · Finance</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="page-head">
+          <div>
+            <h2>My Assigned Campaign</h2>
+            <p>Example of the standalone screen an agent would get immediately after login. Toolkit and process choices are restricted to the agent's timesheet assignment and supervisor configuration.</p>
+          </div>
+          <span class="status warn">Ready to start</span>
+        </div>
+
+        <div class="grid cols-4">
+          <div class="metric">
+            <div class="label">Signed-in user</div>
+            <div class="value" style="font-size:22px;">Ravi Kumar</div>
+            <div class="hint">Agent / TMS Participant</div>
+          </div>
+          <div class="metric">
+            <div class="label">Assigned campaign</div>
+            <div class="value" style="font-size:22px;">Bank Rec Manual Check</div>
+            <div class="hint">Q3 2026 timing wave</div>
+          </div>
+          <div class="metric">
+            <div class="label">Business Unit</div>
+            <div class="value" style="font-size:22px;">Shipping</div>
+            <div class="hint">Default BU for this process</div>
+          </div>
+          <div class="metric">
+            <div class="label">Rolling median</div>
+            <div class="value">142s</div>
+            <div class="hint">Latest accepted cycle time baseline</div>
+          </div>
+        </div>
+
+        <div class="grid wide-left" style="margin-top:14px;">
+          <div class="panel">
+            <h3>Session Control</h3>
+            <div class="field-grid">
+              <div><label>Campaign mode</label><input readonly value="Team campaign capture"></div>
+              <div><label>Business Unit</label><select><option>Shipping</option><option>CEVA</option></select></div>
+              <div><label>Participant</label><input readonly value="Ravi Kumar"></div>
+              <div><label>Domain</label><input readonly value="Finance"></div>
+              <div><label>PL1</label><input readonly value="Accounts Payable"></div>
+              <div><label>PL2</label><input readonly value="Reconciliation"></div>
+              <div><label>Toolkit name</label><select><option>Bank Rec Manual Check</option></select></div>
+              <div><label>Process Level 3</label><input readonly value="BANK RECONCILIATION"></div>
+              <div><label>Process Level 4 / subtask</label><select><option>Manual match</option><option>RFI follow-up</option><option>Posting check</option></select></div>
+              <div><label>Access restriction</label><input readonly value="Assigned toolkit only"></div>
+              <div><label>Reference</label><input placeholder="Invoice / case ID"></div>
+              <div><label>Volume</label><input value="25"></div>
+              <div><label>Session state</label><input readonly value="Not started"></div>
+              <div><label>Start time</label><input readonly value="--"></div>
+              <div><label>Elapsed time</label><input readonly value="00:00:00"></div>
+            </div>
+            <label style="margin-top:12px;">Remarks</label>
+            <textarea placeholder="Optional note for this timing session"></textarea>
+            <div class="action-strip">
+              <button class="btn primary">Start</button>
+              <button class="btn warn">Pause</button>
+              <button class="btn">End</button>
+            </div>
+            <div class="callout" style="margin-top:14px;">
+              Agents should run the TMS campaign broadly as they do today: start when the campaign work begins, pause if needed, and end once the timing batch is complete. Toolkit is the required operating label; Level 4/subtask is optional and only appears if configured by the supervisor.
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Today’s Summary</h3>
+            <div class="grid cols-2">
+              <div class="metric">
+                <div class="label">Sessions today</div>
+                <div class="value">4</div>
+                <div class="hint">Completed timing entries</div>
+              </div>
+              <div class="metric">
+                <div class="label">Total volume</div>
+                <div class="value">89</div>
+                <div class="hint">Across all sessions</div>
+              </div>
+              <div class="metric">
+                <div class="label">Avg cycle time</div>
+                <div class="value">146s</div>
+                <div class="hint">Before central outlier rule</div>
+              </div>
+              <div class="metric">
+                <div class="label">Session quality</div>
+                <div class="value" style="font-size:22px;">Clean</div>
+                <div class="hint">No inactive-session issue</div>
+              </div>
+            </div>
+            <div class="soft-box">
+              Completed sessions should feed the central cycle-time baseline after the approved exclusion and aggregation rules are applied. Agents do not decide whether a session is finally used in RST sizing.
+            </div>
+          </div>
+        </div>
+
+        <div class="grid cols-2" style="margin-top:14px;">
+          <div class="panel">
+            <h3>My Recent Sessions</h3>
+            <table>
+              <thead>
+                <tr><th>Session</th><th>Toolkit</th><th>PL4 / subtask</th><th>Start</th><th>Duration</th><th>Volume</th><th>Cycle time</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>TMS-1042</td><td>Bank Rec Manual Check</td><td>Manual match</td><td>25 May 09:10</td><td>58m</td><td>25</td><td>139s</td><td><span class="status good">Used</span></td></tr>
+                <tr><td>TMS-1038</td><td>Bank Rec Manual Check</td><td>RFI follow-up</td><td>24 May 14:05</td><td>44m</td><td>19</td><td>139s</td><td><span class="status good">Used</span></td></tr>
+                <tr><td>TMS-1029</td><td>Bank Rec Manual Check</td><td>Posting check</td><td>21 May 11:30</td><td>82m</td><td>18</td><td>273s</td><td><span class="status warn">Outlier</span></td></tr>
+                <tr><td>TMS-1025</td><td>Bank Rec Manual Check</td><td>Manual match</td><td>20 May 10:42</td><td>31m</td><td>27</td><td>69s</td><td><span class="status good">Used</span></td></tr>
+              </tbody>
+            </table>
+            <div class="action-strip" style="margin-top:12px;">
+              <button class="btn">Download My Raw Session Data</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>How To Use This Screen</h3>
+            <div class="step-list">
+              <div class="step"><b>1. Open</b><span>Sign in through SSO and land directly in the assigned TMS campaign view.</span></div>
+              <div class="step"><b>2. Start</b><span>Start the session when the work batch begins, with process context already prefilled.</span></div>
+              <div class="step"><b>3. Pause</b><span>Pause only when stepping away or when the campaign timing should be interrupted.</span></div>
+              <div class="step"><b>4. End</b><span>End the session when the batch is complete, then confirm reference, volume, and any relevant remark.</span></div>
+            </div>
+            <div class="callout" style="margin-top:14px;">
+              If cycle time methodology needs to account for multiple touches within the same end-to-end case, that logic should be handled by the approved aggregation rules behind the scenes rather than by exposing complex choices to agents.
+            </div>
+          </div>
+        </div>
+
+        <div class="grid cols-2" style="margin-top:14px;">
+          <div class="panel">
+            <h3>TMS Validation Status</h3>
+            <table>
+              <thead>
+                <tr><th>Check</th><th>Result</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Toolkit access</td><td>Bank Rec Manual Check only</td><td><span class="status good">Restricted</span></td></tr>
+                <tr><td>Volume-based sample coverage</td><td>39.6k / 52.0k weekly volume = 76%</td><td><span class="status warn">More sample needed</span></td></tr>
+                <tr><td>Minimum threshold</td><td>Target >= 80% of selected week's volume</td><td><span class="status warn">Below target</span></td></tr>
+                <tr><td>Concurrent active sessions</td><td>0 conflicts</td><td><span class="status good">Pass</span></td></tr>
+                <tr><td>Inactive auto-pause events</td><td>1 event</td><td><span class="status warn">Review</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <h3>Validation Intent</h3>
+            <div class="callout">
+              Even in the simplified agent view, the system should assess whether the TMS sample is sufficient for sizing use. The core check is volume-based: accepted TMS records should cover at least 80% of the selected week's volume for the assigned toolkit.
+            </div>
+            <div class="soft-box">
+              These checks are primarily governance controls for supervisors and reviewers, but surfacing a simple status here helps agents understand whether more campaign participation is still needed.
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:14px;">
+          <h3>Why This Is A Separate Screen</h3>
+          <table>
+            <thead>
+              <tr><th>Design point</th><th>Expected behavior</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Login routing</td><td>Agent users should be sent here immediately after SSO rather than entering the full RST workspace.</td></tr>
+              <tr><td>Complexity control</td><td>The screen should expose only TMS capture fields and hide simulation, volume, workflow, repository, and governance modules.</td></tr>
+              <tr><td>Data quality</td><td>Toolkit, PL3, and optional PL4/subtask lists should be restricted to relevant choices configured by the supervisor.</td></tr>
+              <tr><td>Governance</td><td>Session logs still feed central cycle-time logic and audit history, but agents do not see approval or sizing decisions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

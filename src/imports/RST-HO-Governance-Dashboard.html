@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RST HO Governance Dashboard</title>
+  <style>
+    :root {
+      --navy: #123447;
+      --teal: #0f6b78;
+      --teal-2: #e7f5f7;
+      --ink: #17212b;
+      --muted: #667380;
+      --line: #d7dee5;
+      --bg: #f4f7f9;
+      --panel: #ffffff;
+      --good: #0f9f58;
+      --warn: #d98b16;
+      --bad: #d93025;
+      --blue: #2f80ed;
+      --green: #43a526;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: var(--navy);
+      color: #fff;
+      padding: 18px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--teal);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 15px; }
+    .brand span { color: #b9c8d2; font-size: 12px; }
+
+    .byline {
+      color: #b9c8d2;
+      font-size: 12px;
+      padding: 0 8px 14px;
+      line-height: 1.4;
+    }
+
+    .nav button {
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #d9e5ec;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 10px;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+      margin: 2px 0;
+    }
+
+    .nav button:hover,
+    .nav button.active {
+      background: rgba(255,255,255,.12);
+      color: #fff;
+    }
+
+    .ico {
+      width: 28px;
+      text-align: center;
+      color: #9bd1d9;
+      font-weight: 700;
+    }
+
+    main { min-width: 0; }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .title h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .title div {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 8px 11px;
+      font: inherit;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    .btn.primary {
+      border-color: var(--teal);
+      background: var(--teal);
+      color: #fff;
+    }
+
+    .content { padding: 22px 24px 40px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .page-head h2 {
+      margin: 0 0 5px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .page-head p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .grid { display: grid; gap: 14px; }
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .wide-left { grid-template-columns: 1.45fr .8fr; }
+
+    .panel, .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .metric { min-height: 98px; }
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 9px;
+    }
+    .metric .value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .metric .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 7px;
+    }
+
+    .ok { color: var(--good); }
+    .ko { color: var(--bad); }
+    .warning { color: var(--warn); }
+
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      padding: 8px 9px;
+      font: inherit;
+      color: var(--ink);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    th {
+      background: #eaf1f5;
+      color: #263542;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td {
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+      color: #263542;
+      vertical-align: middle;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status.good { background: #e4f5ec; color: var(--good); }
+    .status.bad { background: #fde8e6; color: var(--bad); }
+    .status.neutral { background: #edf2f7; color: #465462; }
+    .status.warn { background: #fff3df; color: var(--warn); }
+
+    .callout {
+      border-left: 4px solid var(--teal);
+      background: var(--teal-2);
+      border-radius: 7px;
+      padding: 12px 14px;
+      color: #23404a;
+      line-height: 1.45;
+    }
+
+    .chart {
+      height: 260px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(to top, rgba(23,33,43,.08) 1px, transparent 1px) 0 0 / 100% 20%,
+        #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bars {
+      position: absolute;
+      left: 46px;
+      right: 28px;
+      bottom: 32px;
+      height: 180px;
+      display: flex;
+      align-items: end;
+      justify-content: space-around;
+      gap: 12px;
+    }
+
+    .bar {
+      width: 34px;
+      background: #12aa57;
+      border-radius: 4px 4px 0 0;
+      position: relative;
+    }
+
+    .bar.red { background: #ff4b3e; }
+    .bar.blue { background: var(--blue); }
+
+    .spark {
+      position: absolute;
+      inset: 24px 28px 34px 48px;
+    }
+
+    .spark svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--teal);
+      display: inline-block;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+    }
+
+    .tab.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; }
+      .nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+      .cols-2, .cols-3, .cols-4, .cols-5, .wide-left, .filter-bar { grid-template-columns: 1fr; }
+      header { position: static; align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 640px) {
+      .content { padding: 16px; }
+      .nav { grid-template-columns: 1fr; }
+      .page-head { flex-direction: column; }
+      table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <div class="logo">HO</div>
+        <div>
+          <strong>RST Governance</strong>
+          <span>Global repository cockpit</span>
+        </div>
+      </div>
+      <div class="byline">
+        Head Office view for monitoring RST completion, aging, validation workflow, and YTD capacity creation.
+      </div>
+      <nav class="nav" aria-label="HO dashboard screens">
+        <button class="active" data-screen="dashboard"><span class="ico">01</span>Global Dashboard</button>
+        <button data-screen="repository"><span class="ico">02</span>RST Repository</button>
+        <button data-screen="supportrepo"><span class="ico">03</span>Support Repository</button>
+        <button data-screen="approvals"><span class="ico">04</span>Validation Workflow</button>
+        <button data-screen="benchmark"><span class="ico">05</span>Benchmarking</button>
+      </nav>
+    </aside>
+
+    <main>
+      <header>
+        <div class="title">
+          <h1>RST Central Governance Dashboard</h1>
+          <div>HO view · Current cycle Q3 2026 · Capacity Creation YTD = Delivery HC - Right Sizing HC - Production Support</div>
+        </div>
+        <div class="actions">
+          <span class="status neutral">Central governance notification view</span>
+          <button class="btn">Export</button>
+          <button class="btn primary">Download Repository</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div id="dashboard" class="screen active">
+          <div class="page-head">
+            <div>
+              <h2>Global Dashboard</h2>
+              <p>HO-level monitoring of RST completion, aging, validation bottlenecks, and YTD capacity creation.</p>
+            </div>
+          </div>
+
+          <div class="grid cols-5">
+            <div class="metric"><div class="label">RST completion</div><div class="value ok">62%</div><div class="hint">3,384 / 5,474 applicable PL3 completed this quarter</div></div>
+            <div class="metric"><div class="label">Never done</div><div class="value ko">395</div><div class="hint">Applicable PL3 with no RST record</div></div>
+            <div class="metric"><div class="label">Stuck in validation</div><div class="value warning">312</div><div class="hint">Completed but not validated</div></div>
+            <div class="metric"><div class="label">Capacity Creation YTD</div><div class="value ok">+128.4</div><div class="hint">HC created through validated RST</div></div>
+            <div class="metric"><div class="label">YTD % vs Actual Delivery HC</div><div class="value ok">4.2%</div><div class="hint">Capacity Creation YTD / actual delivery HC</div></div>
+          </div>
+
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>RST Completion And Aging By GBS Center</h3>
+              <div class="chart">
+                <div class="bars">
+                  <div class="bar" style="height:130px;"></div>
+                  <div class="bar red" style="height:90px;"></div>
+                  <div class="bar red" style="height:88px;"></div>
+                  <div class="bar" style="height:130px;"></div>
+                  <div class="bar red" style="height:88px;"></div>
+                  <div class="bar" style="height:118px;"></div>
+                  <div class="bar" style="height:118px;"></div>
+                </div>
+                <div class="spark">
+                  <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                    <text x="18" y="24" font-size="13">China</text>
+                    <text x="92" y="24" font-size="13">Costa Rica</text>
+                    <text x="190" y="24" font-size="13">Estonia</text>
+                    <text x="278" y="24" font-size="13">India</text>
+                    <text x="358" y="24" font-size="13">Lebanon</text>
+                    <text x="450" y="24" font-size="13">Philippines</text>
+                    <text x="548" y="24" font-size="13">Portugal</text>
+                    <line x1="0" y1="72" x2="600" y2="72" stroke="#777" stroke-dasharray="5 5"/>
+                    <text x="18" y="168" font-size="13">Bars show % of RST applicable PL3 completed this quarter</text>
+                  </svg>
+                </div>
+              </div>
+              <div class="legend">
+                <span class="key"><span class="swatch" style="background:#12aa57;"></span>Completion on track</span>
+                <span class="key"><span class="swatch" style="background:#ff4b3e;"></span>Completion behind</span>
+              </div>
+              <table style="margin-top:14px;">
+                <thead><tr><th>GBS Center</th><th>RST Applicable PL3</th><th>Completed this quarter</th><th>Completion %</th><th>Completed in 3-6 months</th><th>Never done</th><th>Completed in 6-12 months</th><th>Completed over 1 year ago</th></tr></thead>
+                <tbody>
+                  <tr><td>GBS China</td><td>546</td><td>354</td><td>65%</td><td>82</td><td>35</td><td>51</td><td>24</td></tr>
+                  <tr><td>GBS Costa Rica</td><td>11</td><td>5</td><td>45%</td><td>2</td><td>1</td><td>2</td><td>1</td></tr>
+                  <tr><td>GBS Estonia</td><td>71</td><td>31</td><td>44%</td><td>10</td><td>9</td><td>14</td><td>7</td></tr>
+                  <tr><td>GBS India</td><td>4,030</td><td>2,610</td><td>65%</td><td>710</td><td>245</td><td>340</td><td>125</td></tr>
+                  <tr><td>GBS Lebanon</td><td>652</td><td>287</td><td>44%</td><td>112</td><td>93</td><td>108</td><td>52</td></tr>
+                  <tr><td>GBS Philippines</td><td>105</td><td>62</td><td>59%</td><td>16</td><td>8</td><td>13</td><td>6</td></tr>
+                  <tr><td>GBS Portugal</td><td>59</td><td>35</td><td>59%</td><td>8</td><td>4</td><td>8</td><td>4</td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Completion % = Completed this quarter / RST Applicable PL3. Records completed in 3-6 months, 6-12 months, over 1 year ago, or never done are aging buckets, not current-quarter completion.
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Domain Drill-Down For Selected GBS</h3>
+              <div class="field-grid" style="margin-bottom:12px;">
+                <div><label>Selected GBS</label><select><option>GBS China</option><option>GBS India</option><option>GBS Philippines</option></select></div>
+                <div><label>Comparison view</label><select><option>Completion by domain</option><option>Aging by domain</option></select></div>
+              </div>
+              <table>
+                <thead><tr><th>Domain</th><th>RST Applicable PL3</th><th>Completed this quarter</th><th>Completion %</th><th>Never done</th><th>3-6 months</th></tr></thead>
+                <tbody>
+                  <tr><td>Customer Care</td><td>168</td><td>97</td><td>58%</td><td>18</td><td>26</td></tr>
+                  <tr><td>Finance</td><td>242</td><td>176</td><td>73%</td><td>9</td><td>31</td></tr>
+                  <tr><td>Procurement</td><td>136</td><td>81</td><td>60%</td><td>8</td><td>25</td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Users should be able to drill down from global completion comparison into the selected GBS center, for example comparing completion rates by domain within GBS China.
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Validation Bottlenecks</h3>
+              <table>
+                <thead><tr><th>Workflow step</th><th>Stuck RST</th><th>Oldest aging</th></tr></thead>
+                <tbody>
+                  <tr><td>Center Delivery Head</td><td>8</td><td><span class="status warn">11 days</span></td></tr>
+                  <tr><td>Local Transformation Head</td><td>6</td><td><span class="status warn">9 days</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                The validation chain for the future-state tool is Supervisor submission -> Center Delivery Head -> Local Transformation Head -> system notification after validation.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="repository" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>RST Repository</h2>
+              <p>Each Shared KPI line is stored as its own row. Delivery HC is user-input and should be checked against Delivery HC from the Shared KPI / Timesheet reference; mismatches are flagged as risk.</p>
+            </div>
+            <button class="btn primary">Export Repository</button>
+          </div>
+
+          <div class="filter-bar">
+            <div><label>GBS Center</label><select><option>All</option><option>GBS India</option><option>GBS China</option><option>GBS Philippines</option><option>GBS Costa Rica</option><option>GBS Lebanon</option><option>GBS Estonia</option><option>GBS Portugal</option></select></div>
+            <div><label>Domain</label><select><option>All</option><option>CUSTOMER CARE</option><option>FINANCE</option></select></div>
+            <div><label>PL3</label><select><option>All</option><option>BLANK FORMS</option><option>BOOKING AMENDMENTS</option><option>DDSM INVOICING EXPORT (INCLUDING STORAGE)</option><option>AP CLASSIFICATION</option><option>BANK RECONCILIATION</option></select></div>
+            <div><label>Status</label><select><option>All</option><option>Validated</option><option>In validation</option><option>Clarification</option></select></div>
+            <div><label>Period</label><select><option>Q3 2026</option><option>Q2 2026</option></select></div>
+          </div>
+
+          <div class="panel">
+            <h3>Repository Table</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Exercise ID</th><th>Carrier</th><th>GBS Site</th><th>GBS Country</th><th>Domain</th><th>PL1</th><th>PL2</th><th>PL3</th><th>Toolkit name</th><th>Shared KPI Line</th><th>Delivery HC</th><th>Right Sizing HC</th><th>Production Support</th><th>Capacity Creation</th><th>Capacity Creation %</th><th>Volume Increase % YoY</th><th>Risk</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>RST-Q3-CHN-001</td><td>CMA CGM</td><td>MUMBAI-2</td><td>GBS India</td><td>FINANCE</td><td>Record to report</td><td>Bank Reconciliation</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>AUSTRALIA</td><td>16.55</td><td>9.30</td><td>1.21</td><td><span class="ok">+6.04</span></td><td>+36.5%</td><td>+8.4%</td><td><span class="status neutral">HC match</span></td><td><span class="status warn">In validation</span></td></tr>
+                <tr><td>RST-Q3-CHN-001</td><td>CMA CGM</td><td>CHENNAI-1</td><td>GBS India</td><td>FINANCE</td><td>Record to report</td><td>Bank Reconciliation</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>AUSTRALIA</td><td>2.27</td><td>1.28</td><td>0.16</td><td><span class="ok">+0.83</span></td><td>+36.6%</td><td>+6.1%</td><td><span class="status neutral">HC match</span></td><td><span class="status warn">In validation</span></td></tr>
+                <tr><td>RST-Q3-CHN-001</td><td>ANL</td><td>MUMBAI-2</td><td>GBS India</td><td>FINANCE</td><td>Record to report</td><td>Bank Reconciliation</td><td>BANK RECONCILIATION</td><td>Bank Rec Auto Exception</td><td>AUSTRALIA</td><td>1.59</td><td>0.89</td><td>0.11</td><td><span class="ok">+0.59</span></td><td>+37.1%</td><td>+5.8%</td><td><span class="status warn">HC mismatch</span></td><td><span class="status warn">In validation</span></td></tr>
+                <tr><td>RST-Q3-IND-018</td><td>CMA CGM</td><td>CHONGQING</td><td>China</td><td>FINANCE</td><td>Procure to pay</td><td>Accounts Payable Classification</td><td>AP CLASSIFICATION</td><td>AP Classification Desk</td><td>CHINA</td><td>14.83</td><td>13.00</td><td>6.20</td><td><span class="ko">-4.37</span></td><td>-29.5%</td><td>+12.3%</td><td><span class="status neutral">HC match</span></td><td><span class="status good">Validated</span></td></tr>
+                <tr><td>RST-Q3-IND-018</td><td>CMA CGM</td><td>MUMBAI-2</td><td>India</td><td>CUSTOMER CARE</td><td>Booking</td><td>Booking</td><td>BOOKING AMENDMENTS</td><td>Booking Amendment Desk</td><td>INDIA</td><td>26.02</td><td>10.40</td><td>17.10</td><td><span class="ko">-1.48</span></td><td>-5.7%</td><td>+9.9%</td><td><span class="status neutral">HC match</span></td><td><span class="status good">Validated</span></td></tr>
+                <tr><td>RST-Q3-PHL-006</td><td>CMA CGM</td><td>BEIRUT</td><td>Lebanon</td><td>CUSTOMER CARE</td><td>Documentation</td><td>Service Delivery Export</td><td>EXPORT DOC - STANDARD SCOPE</td><td>Export Doc Standard</td><td>TURKIYE</td><td>19.12</td><td>12.00</td><td>7.50</td><td><span class="ko">-0.38</span></td><td>-2.0%</td><td>+18.7%</td><td><span class="status warn">HC mismatch</span></td><td><span class="status bad">Clarification</span></td></tr>
+                <tr><td>RST-Q3-PHL-006</td><td>CMA CGM</td><td>CHONGQING</td><td>China</td><td>CUSTOMER CARE</td><td>Documentation</td><td>Service Delivery Export</td><td>EXPORT DOC - STANDARD SCOPE</td><td>Export Doc Standard</td><td>JAPAN</td><td>17.21</td><td>11.80</td><td>4.99</td><td><span class="ok">+0.42</span></td><td>+2.4%</td><td>+17.2%</td><td><span class="status neutral">HC match</span></td><td><span class="status bad">Clarification</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout" style="margin-top:14px;">
+            Delivery HC entered by the user should be checked against Delivery HC from the Shared KPI / Timesheet reference. Capacity Creation = Delivery HC - Right Sizing HC - Production Support.
+          </div>
+        </div>
+
+        <div id="supportrepo" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Production Support Repository</h2>
+              <p>Separate repository for detailed Production Support rows, enabling HO to analyze support FTE by standard category, toolkit, process, GBS site, and activity.</p>
+            </div>
+            <button class="btn primary">Export Support Repository</button>
+          </div>
+
+          <div class="filter-bar">
+            <div><label>GBS Center</label><select><option>All</option><option>GBS China</option><option>GBS India</option><option>GBS Philippines</option></select></div>
+            <div><label>Standard Category</label><select><option>All</option><option>Communication</option><option>Operational Support</option><option>Quality Control</option><option>Reporting</option><option>Small Process</option><option>Training</option><option>Tool Support</option><option>Project Support</option><option>Performance Monitoring</option></select></div>
+            <div><label>Toolkit</label><select><option>All</option><option>Bank Rec Manual Check</option><option>AP Classification Desk</option><option>Booking Amendment Desk</option></select></div>
+            <div><label>Period</label><select><option>Q3 2026</option><option>Q2 2026</option></select></div>
+          </div>
+
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">Total support FTE</div><div class="value">642.8</div><div class="hint">Validated support rows</div></div>
+            <div class="metric"><div class="label">Top category</div><div class="value" style="font-size:22px;">Quality Control</div><div class="hint">148.6 FTE</div></div>
+            <div class="metric"><div class="label">Tool support</div><div class="value">76.2</div><div class="hint">FTE across tool issues</div></div>
+            <div class="metric"><div class="label">Raw rows</div><div class="value">8,420</div><div class="hint">Granular support records</div></div>
+          </div>
+
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Support FTE By Standard Category</h3>
+              <table>
+                <thead><tr><th>Standard Category</th><th>Support FTE</th><th>% of support FTE</th><th>Top activity example</th></tr></thead>
+                <tbody>
+                  <tr><td>Communication</td><td>96.4</td><td>15.0%</td><td>Client query follow-up</td></tr>
+                  <tr><td>Operational Support</td><td>88.7</td><td>13.8%</td><td>Queue coordination</td></tr>
+                  <tr><td>Quality Control</td><td>148.6</td><td>23.1%</td><td>Case audit</td></tr>
+                  <tr><td>Reporting</td><td>54.3</td><td>8.4%</td><td>SKPI pack</td></tr>
+                  <tr><td>Small Process</td><td>42.5</td><td>6.6%</td><td>Ad hoc low-volume tasks</td></tr>
+                  <tr><td>Training</td><td>63.8</td><td>9.9%</td><td>New joiner coaching</td></tr>
+                  <tr><td>Tool Support</td><td>76.2</td><td>11.9%</td><td>Tool issue follow-up</td></tr>
+                  <tr><td>Project Support</td><td>38.9</td><td>6.1%</td><td>Migration support</td></tr>
+                  <tr><td>Performance Monitoring</td><td>33.4</td><td>5.2%</td><td>Daily KPI review</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="panel">
+              <h3>Category Mix Signal</h3>
+              <table>
+                <tbody>
+                  <tr><td>High Quality Control ratio</td><td><span class="status warn">4 toolkits</span></td></tr>
+                  <tr><td>High Tool Support ratio</td><td><span class="status warn">3 toolkits</span></td></tr>
+                  <tr><td>Training-heavy teams</td><td><span class="status neutral">8 teams</span></td></tr>
+                  <tr><td>Project Support spike</td><td><span class="status bad">2 centers</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                This screen uses the separate Production Support repository, not the summarized RST repository field, so HO can analyze detailed support drivers.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:14px;">
+            <h3>Granular Support Rows</h3>
+            <table>
+              <thead><tr><th>Exercise ID</th><th>GBS Site</th><th>Domain</th><th>PL3</th><th>Toolkit</th><th>Standard Category</th><th>Activity</th><th>Frequency</th><th>Volume</th><th>UOM</th><th>FTE</th><th>Comments</th></tr></thead>
+              <tbody>
+                <tr><td>RST-Q3-CHN-001</td><td>GBS China</td><td>Finance</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>Quality Control</td><td>Case audit</td><td>Weekly</td><td>80</td><td>Cases</td><td>0.51</td><td>Rotational QA sampling</td></tr>
+                <tr><td>RST-Q3-CHN-001</td><td>GBS China</td><td>Finance</td><td>BANK RECONCILIATION</td><td>Bank Rec Manual Check</td><td>Reporting</td><td>SKPI pack</td><td>Monthly</td><td>4</td><td>Packs</td><td>0.09</td><td>Leadership review prep</td></tr>
+                <tr><td>RST-Q3-CHN-004</td><td>GBS China</td><td>Customer Care</td><td>BOOKING AMENDMENTS</td><td>Booking Amendment Desk</td><td>Communication</td><td>Client query support</td><td>Daily</td><td>12</td><td>Queries</td><td>0.46</td><td>Business follow-up outside production</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="approvals" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Validation Workflow</h2>
+              <p>Shows where completed RST records are stuck in validation and who currently owns the next action.</p>
+            </div>
+            <span class="status neutral">Reminder handled outside the tool</span>
+          </div>
+          <div class="panel">
+            <h3>RST Stuck In Validation</h3>
+            <table>
+              <thead><tr><th>Exercise</th><th>GBS</th><th>Domain</th><th>PL3</th><th>Current step</th><th>Current owner</th><th>Aging</th><th>Capacity Creation</th><th>Capacity Creation %</th><th>Volume Increase % YoY</th></tr></thead>
+              <tbody>
+                <tr><td>RST-Q3-CHN-001</td><td>GBS China</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>Local Transformation Head</td><td>xxx</td><td><span class="status warn">9 days</span></td><td><span class="ko">-1.70</span></td><td>-17.0%</td><td>+7.4%</td></tr>
+                <tr><td>RST-Q3-PHL-006</td><td>GBS Philippines</td><td>CUSTOMER CARE</td><td>BOOKING AMENDMENTS</td><td>Local Transformation Head</td><td>xxx</td><td><span class="status bad">17 days</span></td><td><span class="ko">-8.50</span></td><td>-35.4%</td><td>+18.0%</td></tr>
+                <tr><td>RST-Q3-PRT-011</td><td>GBS Portugal</td><td>CUSTOMER CARE</td><td>BLANK FORMS</td><td>Center Delivery Head</td><td>xxx</td><td><span class="status warn">6 days</span></td><td><span class="ok">+0.20</span></td><td>+1.1%</td><td>+3.1%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="benchmark" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Benchmarking</h2>
+              <p>Benchmarking is restricted to the same PL3, so productivity and cycle time are compared only across like-for-like work.</p>
+            </div>
+            <button class="btn primary">Export Benchmark</button>
+          </div>
+
+          <div class="filter-bar">
+            <div><label>Domain</label><select><option>FINANCE</option><option>CUSTOMER CARE</option></select></div>
+            <div><label>PL1</label><select><option>Record to report</option><option>Procure to pay</option><option>Booking</option><option>Documentation</option></select></div>
+            <div><label>PL2</label><select><option>Bank Reconciliation</option><option>Accounts Payable Classification</option><option>Booking</option><option>HO Documentation</option></select></div>
+            <div><label>PL3</label><select><option>BANK RECONCILIATION</option><option>AP CLASSIFICATION</option><option>BOOKING AMENDMENTS</option><option>BLANK FORMS</option><option>DDSM INVOICING EXPORT (INCLUDING STORAGE)</option></select></div>
+            <div><label>Period</label><select><option>Q3 2026</option></select></div>
+          </div>
+
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">Selected PL3</div><div class="value" style="font-size:23px;">BANK RECONCILIATION</div><div class="hint">Like-for-like benchmark</div></div>
+            <div class="metric"><div class="label">Best daily capacity / agent</div><div class="value">244</div><div class="hint">GBS India</div></div>
+            <div class="metric"><div class="label">Median cycle time</div><div class="value">142s</div><div class="hint">Same PL3 median</div></div>
+            <div class="metric"><div class="label">Production support ratio</div><div class="value">13%</div><div class="hint">Support FTE / Delivery HC</div></div>
+          </div>
+
+          <div class="grid wide-left" style="margin-top:14px;">
+            <div class="panel">
+              <h3>Same-PL3 Productivity Benchmark</h3>
+              <table>
+                <thead><tr><th>GBS</th><th>Shared KPI Line</th><th>Domain</th><th>PL3</th><th>Cycle time</th><th>Daily Production Capacity / Agent</th><th>Production Support Ratio</th><th>Capacity Creation</th></tr></thead>
+                <tbody>
+                  <tr><td>GBS China</td><td>China</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>142s</td><td>183</td><td>13.0%</td><td><span class="ko">-1.02</span></td></tr>
+                  <tr><td>GBS China</td><td>Singapore</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>140s</td><td>185</td><td>13.2%</td><td><span class="ko">-0.43</span></td></tr>
+                  <tr><td>GBS India</td><td>India</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>118s</td><td>220</td><td>7.9%</td><td><span class="ok">+0.10</span></td></tr>
+                  <tr><td>GBS Portugal</td><td>Portugal</td><td>FINANCE</td><td>BANK RECONCILIATION</td><td>132s</td><td>196</td><td>10.4%</td><td><span class="ok">+0.20</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel">
+              <h3>Outlier Signals</h3>
+              <table>
+                <tbody>
+                  <tr><td>High cycle time vs same PL3 median</td><td><span class="status warn">2 teams</span></td></tr>
+                  <tr><td>Low daily production capacity per agent vs same PL3 median</td><td><span class="status warn">3 teams</span></td></tr>
+                  <tr><td>High production support ratio vs same PL3 median</td><td><span class="status warn">4 teams</span></td></tr>
+                  <tr><td>Repeated data-quality exception</td><td><span class="status bad">1 center</span></td></tr>
+                  <tr><td>Negative capacity creation with SLA risk</td><td><span class="status bad">2 processes</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                This screen should not compare unrelated PL3s. BOOKING AMENDMENTS should benchmark only against BOOKING AMENDMENTS, not AP CLASSIFICATION or BANK RECONCILIATION.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll(".nav button");
+    const screens = document.querySelectorAll(".screen");
+
+    function showScreen(screenId) {
+      buttons.forEach((item) => item.classList.remove("active"));
+      screens.forEach((screen) => screen.classList.remove("active"));
+      const navButton = document.querySelector(`.nav button[data-screen="${screenId}"]`);
+      const screen = document.getElementById(screenId);
+      if (navButton) navButton.classList.add("active");
+      if (screen) screen.classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        showScreen(button.dataset.screen);
+      });
+    });
+  </script>
+</body>
+</html>

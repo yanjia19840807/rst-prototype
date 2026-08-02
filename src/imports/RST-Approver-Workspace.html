@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RST Approver Workspace</title>
+  <style>
+    :root {
+      --ink: #172027;
+      --muted: #68737d;
+      --line: #dce3e8;
+      --bg: #f4f7f8;
+      --panel: #ffffff;
+      --teal: #0f6b78;
+      --teal-dark: #0a4d57;
+      --green: #0f9f58;
+      --amber: #d98b16;
+      --red: #d93025;
+      --blue-soft: #dff3f6;
+      --amber-soft: #fff2d7;
+      --red-soft: #fde7e5;
+      --shadow: 0 18px 45px rgba(23, 32, 39, .10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Aptos", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(15, 107, 120, .16), transparent 28%),
+        linear-gradient(135deg, #eef5f6 0%, #f8fbfb 46%, #edf2ef 100%);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: #10252c;
+      color: #fff;
+      padding: 28px 22px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: #d9f2f5;
+      color: var(--teal-dark);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 17px; }
+    .brand span { color: #aec5ca; font-size: 12px; }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: left;
+      background: transparent;
+      color: #d7e4e7;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .nav button.active,
+    .nav button:hover {
+      background: rgba(255, 255, 255, .12);
+      color: #fff;
+    }
+
+    main { min-width: 0; }
+
+    header {
+      background: rgba(255, 255, 255, .82);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+      padding: 22px 30px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: 24px; margin-bottom: 4px; }
+    h2 { font-size: 25px; margin-bottom: 6px; }
+    h3 { font-size: 17px; margin-bottom: 12px; }
+    p { color: var(--muted); line-height: 1.45; }
+
+    .content { padding: 28px 30px 46px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .wide-left { grid-template-columns: 1.35fr .65fr; }
+
+    .panel {
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric {
+      background: #fbfdfd;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .value {
+      font-size: 28px;
+      font-weight: 850;
+      margin: 6px 0 3px;
+    }
+
+    .hint { color: var(--muted); font-size: 12px; }
+    .ok { color: var(--green); font-weight: 800; }
+    .ko { color: var(--red); font-weight: 800; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e8eef2;
+      padding: 10px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .status.good { background: #e2f7eb; color: #086b3a; }
+    .status.warn { background: var(--amber-soft); color: #8b570b; }
+    .status.bad { background: var(--red-soft); color: #9e2018; }
+    .status.neutral { background: #e8f0f3; color: #40505a; }
+
+    .btn {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: var(--teal);
+      color: #fff;
+      border-color: var(--teal);
+    }
+
+    .btn.danger {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .callout {
+      background: var(--blue-soft);
+      border-left: 5px solid var(--teal);
+      border-radius: 16px;
+      padding: 13px 14px;
+      color: #214f58;
+      line-height: 1.42;
+    }
+
+    textarea, input, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 10px 11px;
+      font: inherit;
+      background: #fff;
+    }
+
+    textarea { min-height: 96px; resize: vertical; }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .chart {
+      height: 180px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #fff, #f8fbfc);
+      padding: 12px;
+    }
+
+    @media (max-width: 1050px) {
+      .app { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; }
+      .nav { display: grid; grid-template-columns: repeat(2, 1fr); }
+      .cols-2, .cols-3, .cols-4, .wide-left, .field-grid { grid-template-columns: 1fr; }
+      header { position: static; flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <div class="logo">RST</div>
+        <div>
+          <strong>Approver Workspace</strong>
+          <span>Delivery and transformation validation</span>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Approver screens">
+        <button class="active" data-screen="queue">01 Approval Queue</button>
+        <button data-screen="review">02 Submission Review</button>
+        <button data-screen="evidence">03 Evidence Check</button>
+        <button data-screen="decision">04 Decision</button>
+      </nav>
+    </aside>
+
+    <main>
+      <header>
+        <div>
+          <h1>RST Approval Workspace</h1>
+          <p style="margin:0;">GBS China - Local Transformation Head view - Q3 2026 cycle</p>
+        </div>
+        <div class="actions">
+          <span class="status neutral">Allen HE - Local Transformation Head</span>
+          <button class="btn">Switch Role Scope</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div id="queue" class="screen active">
+          <div class="page-head">
+            <div>
+              <h2>Approval Queue</h2>
+              <p>Approvers only see submitted official scenarios waiting at their workflow step. They cannot edit supervisor inputs or run new simulations.</p>
+            </div>
+            <span class="status warn">6 records awaiting review</span>
+          </div>
+
+          <div class="grid cols-4">
+            <div class="metric"><div class="label">Awaiting me</div><div class="value">6</div><div class="hint">Current approval step</div></div>
+            <div class="metric"><div class="label">Returned this cycle</div><div class="value">2</div><div class="hint">Clarification requested</div></div>
+            <div class="metric"><div class="label">Avg aging</div><div class="value">4.8d</div><div class="hint">No automatic reminder email</div></div>
+            <div class="metric"><div class="label">High-risk submissions</div><div class="value">3</div><div class="hint">Risk or failed SLA</div></div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <h3>Submitted Records</h3>
+            <table>
+              <thead><tr><th>Exercise</th><th>GBS</th><th>Domain</th><th>PL3</th><th>Toolkit</th><th>Supervisor</th><th>Delivery HC</th><th>Right Sizing HC</th><th>Capacity Creation</th><th>SLA</th><th>Risk</th><th>Aging</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>RST-Q3-CHN-001</td><td>GBS China</td><td>Finance</td><td>Bank Reconciliation</td><td>Bank Rec Manual Check</td><td>Chen Wei</td><td>10.0</td><td>8.6</td><td><span class="ok">+0.1</span></td><td><span class="status good">Pass</span></td><td><span class="status warn">TMS sample coverage</span></td><td>2 days</td><td><button class="btn primary" data-jump="review">Review</button></td></tr>
+                <tr><td>RST-Q3-CHN-004</td><td>GBS China</td><td>Customer Care</td><td>Booking Amendments</td><td>Booking Amendment Desk</td><td>Mei Lin</td><td>24.0</td><td>29.2</td><td><span class="ko">-8.5</span></td><td><span class="status bad">Fail</span></td><td><span class="status bad">SLA risk</span></td><td>5 days</td><td><button class="btn">Review</button></td></tr>
+                <tr><td>RST-Q3-CHN-007</td><td>GBS China</td><td>Finance</td><td>AP Classification</td><td>AP Classification Desk</td><td>Zhang Wei</td><td>18.0</td><td>16.4</td><td><span class="ok">+0.5</span></td><td><span class="status warn">Review</span></td><td><span class="status warn">Volume mismatch</span></td><td>1 day</td><td><button class="btn">Review</button></td></tr>
+              </tbody>
+            </table>
+            <div class="callout" style="margin-top:14px;">
+              Reminder handling is outside the tool. This page only makes pending approval records visible, with aging and current owner.
+            </div>
+          </div>
+        </div>
+
+        <div id="review" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Submission Review</h2>
+              <p>Approvers review the official scenario package submitted by the supervisor. The page focuses on decision evidence, not setup or simulation editing.</p>
+            </div>
+            <div class="actions">
+              <button class="btn">Download Summary</button>
+              <button class="btn primary" data-jump="decision">Go To Decision</button>
+            </div>
+          </div>
+
+          <div class="grid wide-left">
+            <div class="panel">
+              <h3>Official Scenario Package</h3>
+              <table>
+                <tbody>
+                  <tr><td>Exercise</td><td>RST-Q3-CHN-001</td></tr>
+                  <tr><td>Process</td><td>Finance / Record to report / Bank Reconciliation</td></tr>
+                  <tr><td>Toolkit name</td><td>Bank Rec Manual Check</td></tr>
+                  <tr><td>Optional Level 4 / subtasks</td><td>Manual match; RFI follow-up; Posting check</td></tr>
+                  <tr><td>Shared KPI line scope</td><td>Australia and New Zealand lines across GBS sites and carriers</td></tr>
+                  <tr><td>Forecasted volume period</td><td>Jul-Sep 2026</td></tr>
+                  <tr><td>Delivery HC</td><td>10.0</td></tr>
+                  <tr><td>Right Sizing HC</td><td>8.6</td></tr>
+                  <tr><td>Production Support</td><td>1.3</td></tr>
+                  <tr><td>Capacity Creation</td><td><span class="ok">+0.1</span></td></tr>
+                  <tr><td>SLA result</td><td><span class="status good">Monthly, daily, and per-slot pass</span></td></tr>
+                  <tr><td>Risk</td><td><span class="status warn">TMS sample coverage</span></td></tr>
+                  <tr><td>Supervisor explanation</td><td>TMS sample covers 76% of weekly volume; unmapped volume relates to auto-cleared cases not manually timed.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="panel">
+              <h3>Approval Step</h3>
+              <table>
+                <tbody>
+                  <tr><td>Current step</td><td>Local Transformation Head</td></tr>
+                  <tr><td>Previous step</td><td>Center Delivery Head approved</td></tr>
+                  <tr><td>Submitted by</td><td>Chen Wei</td></tr>
+                  <tr><td>Submitted on</td><td>07 Jul 2026</td></tr>
+                  <tr><td>Locked status</td><td><span class="status good">Inputs locked</span></td></tr>
+                </tbody>
+              </table>
+              <div class="callout" style="margin-top:14px;">
+                Approvers can approve or return for clarification. They should not edit Right Sizing HC, volume, TMS, or support assumptions directly.
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <h3>Shared KPI Line Allocation</h3>
+            <table>
+              <thead><tr><th>Carrier</th><th>GBS Site</th><th>Shared KPI Line</th><th>Delivery HC</th><th>Right Sizing HC</th><th>Capacity Creation</th></tr></thead>
+              <tbody>
+                <tr><td>CMA CGM</td><td>Mumbai-2</td><td>Australia</td><td>16.55</td><td>9.30</td><td><span class="ok">+6.04</span></td></tr>
+                <tr><td>CMA CGM</td><td>Chennai-1</td><td>Australia</td><td>2.27</td><td>1.28</td><td><span class="ok">+0.83</span></td></tr>
+                <tr><td>ANL</td><td>Mumbai-2</td><td>Australia</td><td>1.59</td><td>0.89</td><td><span class="ok">+0.59</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="evidence" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Evidence Check</h2>
+              <p>Approvers see summarized evidence and can download annexes where needed. Raw TMS records are not displayed on page.</p>
+            </div>
+            <button class="btn">Download Full Annex</button>
+          </div>
+
+          <div class="grid cols-2">
+            <div class="panel">
+              <h3>TMS Evidence</h3>
+              <div class="grid cols-3">
+                <div class="metric"><div class="label">Median cycle time</div><div class="value">142s</div><div class="hint">Used in sizing</div></div>
+                <div class="metric"><div class="label">Accepted records</div><div class="value">412</div><div class="hint">After outlier exclusion</div></div>
+                <div class="metric"><div class="label">Volume sampled</div><div class="value">76%</div><div class="hint">Target >= 80%</div></div>
+              </div>
+              <div class="chart" style="margin-top:14px;">
+                <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                  <line x1="20" y1="45" x2="580" y2="45" stroke="#d93025" stroke-dasharray="5 5" stroke-width="2"/>
+                  <line x1="20" y1="92" x2="580" y2="92" stroke="#0f6b78" stroke-width="2"/>
+                  <line x1="20" y1="140" x2="580" y2="140" stroke="#d93025" stroke-dasharray="5 5" stroke-width="2"/>
+                  <polyline points="20,96 70,88 120,92 170,84 220,100 270,90 320,86 370,110 420,78 470,94 520,89 580,91" fill="none" stroke="#111" stroke-width="3"/>
+                </svg>
+              </div>
+              <div class="actions" style="margin-top:14px;">
+                <button class="btn">Download Raw Granular TMS Data</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Volume And Simulation Evidence</h3>
+              <table>
+                <thead><tr><th>Check</th><th>Result</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td>Monthly volume accepted</td><td>Jul-Sep 2026 loaded</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Daily volume reconciliation</td><td>Week 11 mismatch explained</td><td><span class="status warn">Explained</span></td></tr>
+                  <tr><td>Per-slot applicability</td><td>Required by SLA threshold</td><td><span class="status good">Applied</span></td></tr>
+                  <tr><td>Historical slot sample</td><td>12 weeks imported</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>TMS volume sample</td><td>76% of selected week volume</td><td><span class="status warn">Explained</span></td></tr>
+                  <tr><td>Monthly sizing</td><td>3 / 3 months pass</td><td><span class="status good">Pass</span></td></tr>
+                  <tr><td>Daily sizing</td><td>51 / 57 days pass</td><td><span class="status warn">Review</span></td></tr>
+                  <tr><td>Per-slot simulation</td><td>SLA met with 2 shifts</td><td><span class="status good">Pass</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="decision" class="screen">
+          <div class="page-head">
+            <div>
+              <h2>Decision</h2>
+              <p>Approvers approve the locked official scenario or return it to the supervisor with required comments.</p>
+            </div>
+            <span class="status warn">Decision pending</span>
+          </div>
+
+          <div class="grid wide-left">
+            <div class="panel">
+              <h3>Decision Comment</h3>
+              <div class="field-grid">
+                <div><label>Decision</label><select><option>Approve</option><option>Return for clarification</option></select></div>
+                <div><label>Next owner</label><input readonly value="HO Transformation Team notification after validation"></div>
+              </div>
+              <div style="margin-top:12px;">
+                <label>Approver comment</label>
+                <textarea placeholder="Add comment. Required if returning the submission."></textarea>
+              </div>
+              <div class="actions" style="margin-top:14px;">
+                <button class="btn primary">Approve Submission</button>
+                <button class="btn danger">Return To Supervisor</button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3>Decision Checklist</h3>
+              <table>
+                <tbody>
+                  <tr><td>Official scenario selected</td><td><span class="status good">Yes</span></td></tr>
+                  <tr><td>Inputs locked</td><td><span class="status good">Yes</span></td></tr>
+                  <tr><td>Risk explanation present</td><td><span class="status good">Yes</span></td></tr>
+                  <tr><td>Delivery HC reference checked</td><td><span class="status good">Matched</span></td></tr>
+                  <tr><td>Workflow step</td><td>Local Transformation Head</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px;">
+            <h3>Decision History</h3>
+            <table>
+              <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Comment</th></tr></thead>
+              <tbody>
+                <tr><td>07 Jul 2026 09:14</td><td>Chen Wei</td><td>Supervisor</td><td>Submitted</td><td>Official scenario S5 submitted for validation.</td></tr>
+                <tr><td>07 Jul 2026 11:02</td><td>Ramesh Kumar</td><td>Center Delivery Head</td><td>Approved</td><td>Validated capacity impact and SLA result.</td></tr>
+                <tr><td>Pending</td><td>Allen HE</td><td>Local Transformation Head</td><td>Pending</td><td>Awaiting decision.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll(".nav button");
+    const screens = document.querySelectorAll(".screen");
+
+    function showScreen(screenId) {
+      buttons.forEach((button) => button.classList.remove("active"));
+      screens.forEach((screen) => screen.classList.remove("active"));
+      const activeButton = document.querySelector(`.nav button[data-screen="${screenId}"]`);
+      const activeScreen = document.getElementById(screenId);
+      if (activeButton) activeButton.classList.add("active");
+      if (activeScreen) activeScreen.classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => showScreen(button.dataset.screen));
+    });
+
+    document.querySelectorAll("[data-jump]").forEach((button) => {
+      button.addEventListener("click", () => showScreen(button.dataset.jump));
+    });
+  </script>
+</body>
+</html>
