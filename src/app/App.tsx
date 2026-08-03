@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Filter, Info, Star, Pause, Settings } from "lucide-react";
+import { Filter, Info, Star, Pause } from "lucide-react";
 import { toast, Toaster } from "sonner";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
@@ -960,7 +960,7 @@ function CheckboxMultiSelect({ options, value, onChange, placeholder, width = 24
   );
 }
 
-// ─── Role Selector Landing ─────────────────────────────────────────────────────
+// ─── Roles & unified navigation ───────────────────────────────────────────────
 
 type Role = "agent" | "approver" | "ho" | "supervisor";
 
@@ -969,124 +969,168 @@ function readPrototypeQuery() {
   return new URLSearchParams(window.location.search);
 }
 
-function RoleSelector({ onSelect }: { onSelect: (r: Role) => void }) {
-  const roles: { id: Role; label: string; subtitle: string; color: string; description: string }[] = [
-    {
-      id: "agent",
-      label: "Agent / TMS Participant",
-      subtitle: "TMS-only access",
-      color: "#0f6b78",
-      description: "Start, pause, and end timing sessions for your assigned campaign. Simplified view with no simulation or governance modules.",
-    },
-    {
-      id: "supervisor",
-      label: "Supervisor / Team Lead",
-      subtitle: "Full RST workspace",
-      color: "#123447",
-      description: "Create exercises, configure toolkits, input data, run simulations, compare scenarios, and submit official RST records for validation.",
-    },
-    {
-      id: "approver",
-      label: "Approver",
-      subtitle: "Validation & decision",
-      color: "#2f5f6a",
-      description: "Review submitted RST packages, check evidence, and approve or return records to supervisors. Cannot edit inputs or run new simulations.",
-    },
-    {
-      id: "ho",
-      label: "HO Governance",
-      subtitle: "Global repository cockpit",
-      color: "#1a3a50",
-      description: "Monitor RST completion, aging, validation bottlenecks, YTD capacity creation, and benchmark across GBS centers globally.",
-    },
-  ];
+type NavItem = { id: string; label: string; num: string };
+type RoleNavGroup = {
+  role: Role;
+  label: string;
+  description: string;
+  statusLabel: string;
+  items: NavItem[];
+};
 
-  return (
-    <div style={{ minHeight: "100vh", background: bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32 }}>
-      <div style={{ textAlign: "center", marginBottom: 40 }}>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-          <div style={{ width: 48, height: 48, borderRadius: 10, background: navy, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 18 }}>RST</div>
-          <div style={{ textAlign: "left" }}>
-            <div style={{ fontWeight: 800, fontSize: 22, color: ink }}>Right Sizing Tool</div>
-            <div style={{ color: muted, fontSize: 13 }}>GBS Capacity Planning Platform</div>
-          </div>
-        </div>
-        <p style={{ color: muted, fontSize: 14, margin: 0 }}>Select your role to open the corresponding workspace</p>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 340px)", gap: 16, maxWidth: 720 }}>
-        {roles.map((r) => (
-          <button
-            key={r.id}
-            onClick={() => onSelect(r.id)}
-            style={{
-              background: "#fff", border: `1px solid ${line}`, borderRadius: 12,
-              padding: 24, textAlign: "left", cursor: "pointer", transition: "box-shadow .15s",
-              fontFamily: "inherit",
-            }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 8px 24px rgba(18,52,71,.12)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "none"; }}
-          >
-            <div style={{ width: 40, height: 40, borderRadius: 8, background: r.color, display: "grid", placeItems: "center", marginBottom: 14 }}>
-              <span style={{ color: "#fff", fontWeight: 800, fontSize: 11, letterSpacing: .5 }}>RST</span>
-            </div>
-            <div style={{ fontWeight: 700, fontSize: 15, color: ink, marginBottom: 4 }}>{r.label}</div>
-            <div style={{ fontSize: 12, color: teal, fontWeight: 600, marginBottom: 10 }}>{r.subtitle}</div>
-            <div style={{ fontSize: 13, color: muted, lineHeight: 1.5 }}>{r.description}</div>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+const ROLE_NAV_GROUPS: RoleNavGroup[] = [
+  {
+    role: "agent",
+    label: "Agent / TMS Participant",
+    description: "TMS-only: start, pause, and end timing sessions. No simulation or governance.",
+    statusLabel: "Ravi Kumar · Agent",
+    items: [
+      { id: "session", label: "TMS Session", num: "01" },
+      { id: "list", label: "TMS List", num: "02" },
+    ],
+  },
+  {
+    role: "supervisor",
+    label: "Supervisor / Team Lead",
+    description: "Full RST workspace: toolkits, exercises, Associated Data, scenarios, and submit for validation.",
+    statusLabel: "Chen Wei · Supervisor",
+    items: [
+      { id: "config", label: "Toolkit", num: "01" },
+      { id: "exercise", label: "Exercise", num: "02" },
+    ],
+  },
+  {
+    role: "approver",
+    label: "Approver",
+    description: "Review submitted packages and approve or return. Also access Global Dashboard and Benchmarking. Cannot edit inputs or run simulations.",
+    statusLabel: "Allen HE · Local Transformation Head",
+    items: [
+      { id: "queue", label: "Approval Queue", num: "01" },
+      { id: "repository", label: "RST Repository", num: "02" },
+      { id: "supportrepo", label: "Support Repository", num: "03" },
+      { id: "approvals", label: "Validation Workflow", num: "04" },
+      { id: "dashboard", label: "Global Dashboard", num: "05" },
+      { id: "benchmark", label: "Benchmarking", num: "06" },
+    ],
+  },
+  {
+    role: "ho",
+    label: "HO Governance",
+    description: "Global cockpit: completion, aging, capacity creation, repositories, and PL3 benchmarks.",
+    statusLabel: "Central governance",
+    items: [
+      { id: "dashboard", label: "Global Dashboard", num: "01" },
+      { id: "repository", label: "RST Repository", num: "02" },
+      { id: "supportrepo", label: "Support Repository", num: "03" },
+      { id: "benchmark", label: "Benchmarking", num: "04" },
+    ],
+  },
+];
+
+function navPath(role: Role, itemId: string) {
+  return `${role}:${itemId}`;
+}
+
+function parseNavPath(path: string): { role: Role; itemId: string } | null {
+  const [role, itemId] = path.split(":");
+  if (role !== "agent" && role !== "supervisor" && role !== "approver" && role !== "ho") return null;
+  if (!itemId) return null;
+  return { role, itemId };
+}
+
+function menuHighlightFor(role: Role, screen: string): string {
+  if (role === "agent") return screen === "list" ? "list" : "session";
+  if (role === "supervisor") {
+    if (screen === "config" || screen === "toolkit-form") return "config";
+    return "exercise";
+  }
+  if (role === "approver") return screen === "review" ? "queue" : screen;
+  if (role === "ho") return screen;
+  return screen;
+}
+
+function resolveBootstrapNav(): { path: string; initialScreen: string } {
+  const q = readPrototypeQuery();
+  const roleParam = q.get("role");
+  const screenParam = q.get("screen");
+  const role: Role =
+    roleParam === "agent" || roleParam === "supervisor" || roleParam === "approver" || roleParam === "ho"
+      ? roleParam
+      : "supervisor";
+  const defaults: Record<Role, string> = {
+    agent: "session",
+    supervisor: "exercise",
+    approver: "queue",
+    ho: "dashboard",
+  };
+  let screen = screenParam || defaults[role];
+  if (role === "supervisor" && (screen === "access" || screen === "setup" || screen === "tms" || screen === "support" || screen === "calendar" || screen === "volume")) {
+    screen = "exercise";
+  }
+  const itemId = menuHighlightFor(role, screen);
+  return { path: navPath(role, itemId), initialScreen: screen };
 }
 
 // ─── Shared Sidebar ────────────────────────────────────────────────────────────
 
-function Sidebar({
-  logo, title, subtitle, byline, navItems, active, onNav, children,
+function GroupedSidebar({
+  groups, activePath, onNav,
 }: {
-  logo: string; title: string; subtitle: string; byline?: string;
-  navItems: { id: string; label: string; num: string }[];
-  active: string; onNav: (id: string) => void; children?: React.ReactNode;
+  groups: RoleNavGroup[];
+  activePath: string;
+  onNav: (path: string) => void;
 }) {
   return (
-    <aside style={{ background: navy, color: "#fff", padding: "18px 14px", minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 8px 18px", borderBottom: "1px solid rgba(255,255,255,.16)", marginBottom: 16 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 7, background: "#fff", color: teal, display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0 }}>{logo}</div>
+    <aside style={{ background: navy, color: "#fff", padding: "16px 12px", minWidth: 0, overflowY: "auto" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 8px 16px", borderBottom: "1px solid rgba(255,255,255,.16)", marginBottom: 14 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 7, background: "#fff", color: teal, display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0 }}>RST</div>
         <div>
-          <strong style={{ display: "block", fontSize: 15 }}>{title}</strong>
-          <span style={{ color: "#b9c8d2", fontSize: 12 }}>{subtitle}</span>
+          <strong style={{ display: "block", fontSize: 15 }}>Right Sizing Tool</strong>
+          <span style={{ color: "#b9c8d2", fontSize: 12 }}>Prototype · all roles</span>
         </div>
       </div>
-      {byline && <div style={{ color: "#b9c8d2", fontSize: 12, padding: "0 8px 14px", lineHeight: 1.45 }}>{byline}</div>}
-      <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onNav(item.id)}
-            style={{
-              width: "100%", border: 0, borderRadius: 7,
-              background: active === item.id ? "rgba(255,255,255,.18)" : "transparent",
-              color: active === item.id ? "#fff" : "#d9e5ec",
-              display: "flex", alignItems: "center", gap: 10,
-              padding: "11px 10px", textAlign: "left", cursor: "pointer",
-              fontFamily: "inherit", fontSize: 14,
-            }}
-          >
-            <span style={{ width: 26, textAlign: "center", color: "#9bd1d9", fontWeight: 700, fontSize: 12 }}>{item.num}</span>
-            {item.label}
-          </button>
+      <nav style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {groups.map((group) => (
+          <div key={group.role}>
+            <div style={{ padding: "0 8px 8px" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", letterSpacing: 0.2 }}>{group.label}</div>
+              <div style={{ marginTop: 4, fontSize: 11, color: "#9bb0bc", lineHeight: 1.4 }}>{group.description}</div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              {group.items.map((item) => {
+                const path = navPath(group.role, item.id);
+                const active = activePath === path;
+                return (
+                  <button
+                    key={path}
+                    onClick={() => onNav(path)}
+                    style={{
+                      width: "100%", border: 0, borderRadius: 7,
+                      background: active ? "rgba(255,255,255,.18)" : "transparent",
+                      color: active ? "#fff" : "#d9e5ec",
+                      display: "flex", alignItems: "center", gap: 10,
+                      padding: "9px 10px", textAlign: "left", cursor: "pointer",
+                      fontFamily: "inherit", fontSize: 13,
+                    }}
+                  >
+                    <span style={{ width: 22, textAlign: "center", color: "#9bd1d9", fontWeight: 700, fontSize: 11 }}>{item.num}</span>
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </nav>
-      {children}
     </aside>
   );
 }
 
 function AppShell({
-  sidebar, header, children,
-}: { sidebar: React.ReactNode; header: React.ReactNode; children: React.ReactNode }) {
+  sidebar, header, children, sidebarWidth = 240,
+}: { sidebar: React.ReactNode; header: React.ReactNode; children: React.ReactNode; sidebarWidth?: number }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh", fontFamily: "Inter, Arial, sans-serif", fontSize: 14, color: ink, background: bg }}>
+    <div style={{ display: "grid", gridTemplateColumns: `${sidebarWidth}px 1fr`, minHeight: "100vh", fontFamily: "Inter, Arial, sans-serif", fontSize: 14, color: ink, background: bg }}>
       {sidebar}
       <main style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
         {header}
@@ -1191,76 +1235,46 @@ function TMSSessionsTable({ rows, showAgent = false, onDelete, readOnly = false 
   );
 }
 
-function AgentView({ onBack }: { onBack: () => void }) {
+const agentMeta: Record<AgentScreen, { title: string; subtitle: string }> = {
+  session: { title: "TMS Session", subtitle: "My Assigned Campaign" },
+  list: { title: "TMS List", subtitle: "My recent timing sessions" },
+};
+
+function AgentView({
+  navKey,
+  initialScreen,
+  onMeta,
+}: {
+  navKey: string;
+  initialScreen?: string;
+  onMeta: (meta: { title: string; subtitle: string }) => void;
+}) {
   const [screen, setScreen] = useState<AgentScreen>(() => {
-    const s = readPrototypeQuery().get("screen");
-    return s === "session" || s === "list" ? s : "session";
+    const s = initialScreen ?? navKey;
+    return s === "list" ? "list" : "session";
   });
 
-  const agentNavItems = [
-    { id: "session", label: "TMS Session", num: "01" },
-    { id: "list",    label: "TMS List",    num: "02" },
-  ];
+  const prevNavKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevNavKey.current === null) {
+      prevNavKey.current = navKey;
+      return;
+    }
+    if (prevNavKey.current !== navKey) {
+      prevNavKey.current = navKey;
+      setScreen(navKey === "list" ? "list" : "session");
+    }
+  }, [navKey]);
 
-  const headerTitles: Record<AgentScreen, { title: string; subtitle: string }> = {
-    session: { title: "TMS Session",    subtitle: "My Assigned Campaign" },
-    list:    { title: "TMS List",       subtitle: "My recent timing sessions" },
-  };
+  useEffect(() => {
+    onMeta(agentMeta[screen]);
+  }, [screen, onMeta]);
 
   return (
-    <AppShell
-      sidebar={
-        <aside style={{ background: navy, color: "#fff", padding: "18px 14px", display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 8px 18px", borderBottom: "1px solid rgba(255,255,255,.16)", marginBottom: 16 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 7, background: "#fff", color: teal, display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0, fontSize: 12 }}>RST</div>
-            <div>
-              <strong style={{ display: "block", fontSize: 15 }}>Agent Workspace</strong>
-              <span style={{ color: "#b9c8d2", fontSize: 12 }}>TMS-only login view</span>
-            </div>
-          </div>
-          <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            {agentNavItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setScreen(item.id as AgentScreen)}
-                style={{
-                  width: "100%", border: 0, borderRadius: 7,
-                  background: screen === item.id ? "rgba(255,255,255,.18)" : "transparent",
-                  color: screen === item.id ? "#fff" : "#d9e5ec",
-                  display: "flex", alignItems: "center", gap: 10,
-                  padding: "11px 10px", textAlign: "left", cursor: "pointer",
-                  fontFamily: "inherit", fontSize: 14,
-                }}
-              >
-                <span style={{ width: 26, textAlign: "center", color: "#9bd1d9", fontWeight: 700, fontSize: 12 }}>{item.num}</span>
-                {item.label}
-              </button>
-            ))}
-          </nav>
-          <button onClick={onBack} style={{ marginTop: "auto", border: "1px solid rgba(255,255,255,.2)", borderRadius: 7, background: "transparent", color: "#b9c8d2", padding: "8px 10px", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
-            ← Switch Role
-          </button>
-        </aside>
-      }
-      header={
-        <Header
-          left={
-            <>
-              <h1 style={{ margin: "0 0 3px", fontSize: 20, fontWeight: 700 }}>{headerTitles[screen].title}</h1>
-              <div style={{ color: muted, fontSize: 12 }}>{headerTitles[screen].subtitle}</div>
-            </>
-          }
-          right={
-            <>
-              <Status v="neutral">Ravi Kumar</Status>
-            </>
-          }
-        />
-      }
-    >
+    <>
       {screen === "session" && <AgentTMSSession />}
-      {screen === "list"    && <AgentTMSList />}
-    </AppShell>
+      {screen === "list" && <AgentTMSList />}
+    </>
   );
 }
 
@@ -1632,7 +1646,7 @@ function AgentTMSList() {
 
 // ─── APPROVER VIEW ────────────────────────────────────────────────────────────
 
-type ApproverScreen = "queue" | "review" | "repository" | "supportrepo" | "approvals";
+type ApproverScreen = "queue" | "review" | "repository" | "supportrepo" | "approvals" | "dashboard" | "benchmark";
 
 const approverMeta: Record<ApproverScreen, { title: string; subtitle: string }> = {
   queue:       { title: "Approval Queue",                subtitle: "Submitted scenarios awaiting your review." },
@@ -1640,51 +1654,47 @@ const approverMeta: Record<ApproverScreen, { title: string; subtitle: string }> 
   repository:  { title: "RST Repository",                subtitle: "All submitted RST records by Shared KPI line." },
   supportrepo: { title: "Production Support Repository", subtitle: "Support FTE rows broken down by category, toolkit, and GBS site." },
   approvals:   { title: "Validation Workflow",           subtitle: "Track where RST records are in the approval chain." },
+  dashboard:   { title: "Global Dashboard",              subtitle: "Cross-site RST completion, capacity creation, and validation status." },
+  benchmark:   { title: "Benchmarking",                  subtitle: "Compare productivity and cycle time across the same PL3." },
 };
 
-function ApproverView({ onBack }: { onBack: () => void }) {
+function ApproverView({
+  navKey,
+  initialScreen,
+  onMeta,
+}: {
+  navKey: string;
+  initialScreen?: string;
+  onMeta: (meta: { title: string; subtitle: string }) => void;
+}) {
   const [screen, setScreen] = useState<ApproverScreen>(() => {
-    const s = readPrototypeQuery().get("screen");
-    return s === "queue" || s === "review" || s === "repository" || s === "supportrepo" || s === "approvals"
+    const s = initialScreen ?? navKey;
+    return s === "queue" || s === "review" || s === "repository" || s === "supportrepo" || s === "approvals" || s === "dashboard" || s === "benchmark"
       ? s
       : "queue";
   });
   const [reviewExerciseNo, setReviewExerciseNo] = useState("RST-Q3-CHN-011");
-  const navItems = [
-    { id: "queue", label: "Approval Queue", num: "01" },
-    { id: "repository", label: "RST Repository", num: "02" },
-    { id: "supportrepo", label: "Support Repository", num: "03" },
-    { id: "approvals", label: "Validation Workflow", num: "04" },
-  ];
+
+  const prevNavKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevNavKey.current === null) {
+      prevNavKey.current = navKey;
+      return;
+    }
+    if (prevNavKey.current !== navKey) {
+      prevNavKey.current = navKey;
+      if (navKey === "queue" || navKey === "repository" || navKey === "supportrepo" || navKey === "approvals" || navKey === "dashboard" || navKey === "benchmark") {
+        setScreen(navKey);
+      }
+    }
+  }, [navKey]);
+
+  useEffect(() => {
+    onMeta(approverMeta[screen]);
+  }, [screen, onMeta]);
 
   return (
-    <AppShell
-      sidebar={
-        <Sidebar
-          logo="RST"
-          title="Approver Workspace"
-          subtitle="Delivery and transformation validation"
-          navItems={navItems}
-          active={screen === "review" ? "queue" : screen}
-          onNav={(id) => setScreen(id as ApproverScreen)}
-        >
-          <button onClick={onBack} style={{ marginTop: 20, width: "100%", border: "1px solid rgba(255,255,255,.2)", borderRadius: 7, background: "transparent", color: "#b9c8d2", padding: "8px 10px", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
-            ← Switch Role
-          </button>
-        </Sidebar>
-      }
-      header={
-        <Header
-          left={
-            <>
-              <h1 style={{ margin: "0 0 3px", fontSize: 20, fontWeight: 700 }}>{approverMeta[screen].title}</h1>
-              <p style={{ margin: 0, color: muted, fontSize: 12 }}>{approverMeta[screen].subtitle}</p>
-            </>
-          }
-          right={<Status v="neutral">Allen HE - Local Transformation Head</Status>}
-        />
-      }
-    >
+    <>
       {screen === "queue" && (
         <ApproverQueue
           onReview={(exerciseNo) => {
@@ -1703,7 +1713,9 @@ function ApproverView({ onBack }: { onBack: () => void }) {
       {screen === "repository" && <HORepository />}
       {screen === "supportrepo" && <HOSupportRepo />}
       {screen === "approvals" && <HOApprovals />}
-    </AppShell>
+      {screen === "dashboard" && <HODashboard />}
+      {screen === "benchmark" && <HOBenchmark />}
+    </>
   );
 }
 
@@ -1716,12 +1728,23 @@ function ApproverQueue({ onReview }: { onReview: (exerciseNo: string) => void })
     { exercise: "RST-Q3-CHN-014", toolkit: "Bank Rec Manual Check", gbsCenter: "GBS China", domain: "Finance", pl3: "BANK RECONCILIATION", supervisor: "Wang Hui", submittedDate: "2026-07-18", deliveryHC: "10.0", rsHC: "8.6", support: "1.3", capacityCreation: "+0.2", previousStep: "Center Delivery Head Review", previousActor: "Ramesh Kumar", previousStepAt: "2026-07-22", agingDays: 4, riskLevel: "Low" },
     { exercise: "RST-Q3-CHN-018", toolkit: "Booking Amendment Desk", gbsCenter: "GBS Philippines", domain: "Customer Care", pl3: "BOOKING AMENDMENTS", supervisor: "Sun Li", submittedDate: "2026-07-21", deliveryHC: "18.5", rsHC: "16.5", support: "1.2", capacityCreation: "-1.2", previousStep: "Submitted", previousActor: "Sun Li", previousStepAt: "2026-07-21", agingDays: 3, riskLevel: "High" },
   ];
+  const archivedRows = [
+    { code: "RST-Q2-CHN-003", toolkit: "Bank Rec Manual Check", createdDate: "2026-04-08", submittedDate: "2026-05-12", archivedDate: "2026-05-19", deliveryHC: "10.1", rsHC: "8.5", support: "1.3", capacityCreation: "+0.3", finalStatus: "Approved", reviewDuration: "7 days" },
+    { code: "RST-Q2-CHN-009", toolkit: "Bank Rec Manual Check", createdDate: "2026-04-22", submittedDate: "2026-05-28", archivedDate: "2026-06-04", deliveryHC: "10.0", rsHC: "10.0", support: "1.3", capacityCreation: "-1.3", finalStatus: "Rejected", reviewDuration: "7 days" },
+    { code: "RST-Q1-CHN-015", toolkit: "AP Classification Desk", createdDate: "2026-01-16", submittedDate: "2026-02-10", archivedDate: "2026-02-14", deliveryHC: "14.83", rsHC: "13.00", support: "6.20", capacityCreation: "-4.37", finalStatus: "Approved", reviewDuration: "4 days" },
+  ];
+  const [activeTab, setActiveTab] = useState<"Awaiting Review" | "Archived">("Awaiting Review");
   const [exerciseFilter, setExerciseFilter] = useState("");
   const [toolkitFilter, setToolkitFilter] = useState("All toolkits");
   const [submittedFrom, setSubmittedFrom] = useState("");
   const [submittedTo, setSubmittedTo] = useState("");
   const [draftSubmittedFrom, setDraftSubmittedFrom] = useState("");
   const [draftSubmittedTo, setDraftSubmittedTo] = useState("");
+  const [finalStatusFilter, setFinalStatusFilter] = useState("All statuses");
+  const [archivedFrom, setArchivedFrom] = useState("");
+  const [archivedTo, setArchivedTo] = useState("");
+  const [draftArchivedFrom, setDraftArchivedFrom] = useState("");
+  const [draftArchivedTo, setDraftArchivedTo] = useState("");
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -1734,9 +1757,26 @@ function ApproverQueue({ onReview }: { onReview: (exerciseNo: string) => void })
       (!submittedTo || record.submittedDate <= submittedTo)
     )
     .sort((a, b) => b.agingDays - a.agingDays);
-  const visibleRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
-  const advancedFilterCount = Number(Boolean(submittedFrom || submittedTo));
-  const hasActiveFilters = Boolean(exerciseFilter || toolkitFilter !== "All toolkits" || submittedFrom || submittedTo);
+  const filteredArchived = archivedRows.filter((row) =>
+    row.code.toLowerCase().includes(exerciseFilter.trim().toLowerCase()) &&
+    (toolkitFilter === "All toolkits" || row.toolkit === toolkitFilter) &&
+    (finalStatusFilter === "All statuses" || row.finalStatus === finalStatusFilter) &&
+    (!archivedFrom || row.archivedDate >= archivedFrom) &&
+    (!archivedTo || row.archivedDate <= archivedTo)
+  );
+  const currentFiltered = activeTab === "Awaiting Review" ? filteredRecords : filteredArchived;
+  const safePage = Math.min(page, Math.max(1, Math.ceil(currentFiltered.length / pageSize) || 1));
+  const visibleRecords = filteredRecords.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const visibleArchived = filteredArchived.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const advancedFilterCount = activeTab === "Awaiting Review"
+    ? Number(Boolean(submittedFrom || submittedTo))
+    : Number(Boolean(archivedFrom || archivedTo));
+  const hasActiveFilters = Boolean(
+    exerciseFilter ||
+    toolkitFilter !== "All toolkits" ||
+    (activeTab === "Awaiting Review" && (submittedFrom || submittedTo)) ||
+    (activeTab === "Archived" && (finalStatusFilter !== "All statuses" || archivedFrom || archivedTo))
+  );
   const updateFilter = (setter: (value: string) => void, value: string) => {
     setter(value);
     setPage(1);
@@ -1748,24 +1788,45 @@ function ApproverQueue({ onReview }: { onReview: (exerciseNo: string) => void })
     setSubmittedTo("");
     setDraftSubmittedFrom("");
     setDraftSubmittedTo("");
+    setFinalStatusFilter("All statuses");
+    setArchivedFrom("");
+    setArchivedTo("");
+    setDraftArchivedFrom("");
+    setDraftArchivedTo("");
     setPage(1);
+    setMoreFiltersOpen(false);
   };
   const toggleMoreFilters = () => {
     if (!moreFiltersOpen) {
-      setDraftSubmittedFrom(submittedFrom);
-      setDraftSubmittedTo(submittedTo);
+      if (activeTab === "Awaiting Review") {
+        setDraftSubmittedFrom(submittedFrom);
+        setDraftSubmittedTo(submittedTo);
+      } else {
+        setDraftArchivedFrom(archivedFrom);
+        setDraftArchivedTo(archivedTo);
+      }
     }
     setMoreFiltersOpen((current) => !current);
   };
   const applyAdvancedFilters = () => {
-    setSubmittedFrom(draftSubmittedFrom);
-    setSubmittedTo(draftSubmittedTo);
+    if (activeTab === "Awaiting Review") {
+      setSubmittedFrom(draftSubmittedFrom);
+      setSubmittedTo(draftSubmittedTo);
+    } else {
+      setArchivedFrom(draftArchivedFrom);
+      setArchivedTo(draftArchivedTo);
+    }
     setPage(1);
     setMoreFiltersOpen(false);
   };
   const clearAdvancedDraft = () => {
-    setDraftSubmittedFrom("");
-    setDraftSubmittedTo("");
+    if (activeTab === "Awaiting Review") {
+      setDraftSubmittedFrom("");
+      setDraftSubmittedTo("");
+    } else {
+      setDraftArchivedFrom("");
+      setDraftArchivedTo("");
+    }
   };
   const filterControlStyle: React.CSSProperties = {
     height: 36,
@@ -1781,7 +1842,7 @@ function ApproverQueue({ onReview }: { onReview: (exerciseNo: string) => void })
 
   return (
     <>
-      <PageHead  />
+      <PageHead />
       <Grid cols="4">
         <Metric label="Awaiting Me" value={String(records.length)} hint="Current approval step" />
         <Metric label="Overdue" value={String(records.filter((record) => record.agingDays >= 5).length)} hint="Aging 5 days or more" />
@@ -1789,76 +1850,161 @@ function ApproverQueue({ onReview }: { onReview: (exerciseNo: string) => void })
         <Metric label="High-risk Submissions" value={String(records.filter((record) => record.riskLevel === "High").length)} hint="Requires priority review" />
       </Grid>
       <Panel style={{ marginTop: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Awaiting Review</h3>
-            <span style={{ color: muted, fontSize: 12 }}>{filteredRecords.length} records</span>
-          </div>
+        <div style={{ display: "flex", borderBottom: `1px solid ${line}`, marginBottom: 14 }}>
+          {(["Awaiting Review", "Archived"] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => { setActiveTab(tab); setExerciseFilter(""); setMoreFiltersOpen(false); setPage(1); }}
+              style={{
+                border: "none",
+                borderBottom: activeTab === tab ? `2px solid ${teal}` : "2px solid transparent",
+                background: "transparent",
+                color: activeTab === tab ? teal : muted,
+                fontFamily: "inherit",
+                fontSize: 13,
+                fontWeight: activeTab === tab ? 700 : 400,
+                padding: "9px 14px",
+                cursor: "pointer",
+              }}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <span style={{ color: muted, fontSize: 12 }}>{currentFiltered.length} records</span>
           {hasActiveFilters && <button onClick={clearFilters} style={{ border: "none", background: "transparent", padding: 4, color: teal, fontFamily: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Clear All</button>}
         </div>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-          <F label="Exercise Code">
-            <input value={exerciseFilter} onChange={(event) => updateFilter(setExerciseFilter, event.target.value)} placeholder="Search exercise code" style={{ ...filterControlStyle, width: 210 }} />
-          </F>
-          <F label="Toolkit">
-            <select value={toolkitFilter} onChange={(event) => updateFilter(setToolkitFilter, event.target.value)} style={{ ...filterControlStyle, width: 210 }}>
-              {["All toolkits", ...Object.keys(toolkitMeta)].map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </F>
-          <Btn onClick={toggleMoreFilters} style={{ height: 36, minHeight: 36 }}>
-            <Filter size={14} />More Filters{advancedFilterCount ? ` (${advancedFilterCount})` : ""}
-          </Btn>
-        </div>
-        {moreFiltersOpen && (
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap", padding: 12, margin: "-2px 0 12px", border: `1px solid ${line}`, borderRadius: 7, background: bg }}>
-            <F label="Submitted Date From">
-              <input type="date" value={draftSubmittedFrom} onChange={(event) => setDraftSubmittedFrom(event.target.value)} style={{ ...filterControlStyle, width: 180 }} />
-            </F>
-            <F label="Submitted Date To">
-              <input type="date" value={draftSubmittedTo} onChange={(event) => setDraftSubmittedTo(event.target.value)} style={{ ...filterControlStyle, width: 180 }} />
-            </F>
-            <Btn onClick={clearAdvancedDraft} style={{ height: 36, minHeight: 36 }}>Clear</Btn>
-            <Btn variant="primary" onClick={applyAdvancedFilters} style={{ height: 36, minHeight: 36 }}>Apply Filters</Btn>
-          </div>
+
+        {activeTab === "Awaiting Review" && (
+          <>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
+              <F label="Exercise Code">
+                <input value={exerciseFilter} onChange={(event) => updateFilter(setExerciseFilter, event.target.value)} placeholder="Search exercise code" style={{ ...filterControlStyle, width: 210 }} />
+              </F>
+              <F label="Toolkit">
+                <select value={toolkitFilter} onChange={(event) => updateFilter(setToolkitFilter, event.target.value)} style={{ ...filterControlStyle, width: 210 }}>
+                  {["All toolkits", ...Object.keys(toolkitMeta)].map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </F>
+              <Btn onClick={toggleMoreFilters} style={{ height: 36, minHeight: 36 }}>
+                <Filter size={14} />More Filters{advancedFilterCount ? ` (${advancedFilterCount})` : ""}
+              </Btn>
+            </div>
+            {moreFiltersOpen && (
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap", padding: 12, margin: "-2px 0 12px", border: `1px solid ${line}`, borderRadius: 7, background: bg }}>
+                <F label="Submitted Date From">
+                  <input type="date" value={draftSubmittedFrom} onChange={(event) => setDraftSubmittedFrom(event.target.value)} style={{ ...filterControlStyle, width: 180 }} />
+                </F>
+                <F label="Submitted Date To">
+                  <input type="date" value={draftSubmittedTo} onChange={(event) => setDraftSubmittedTo(event.target.value)} style={{ ...filterControlStyle, width: 180 }} />
+                </F>
+                <Btn onClick={clearAdvancedDraft} style={{ height: 36, minHeight: 36 }}>Clear</Btn>
+                <Btn variant="primary" onClick={applyAdvancedFilters} style={{ height: 36, minHeight: 36 }}>Apply Filters</Btn>
+              </div>
+            )}
+            {advancedFilterCount > 0 && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                {submittedFrom && <button onClick={() => updateFilter(setSubmittedFrom, "")} style={{ border: `1px solid ${line}`, borderRadius: 999, padding: "5px 9px", background: "#fff", color: ink, fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Submitted after: {submittedFrom} ×</button>}
+                {submittedTo && <button onClick={() => updateFilter(setSubmittedTo, "")} style={{ border: `1px solid ${line}`, borderRadius: 999, padding: "5px 9px", background: "#fff", color: ink, fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Submitted before: {submittedTo} ×</button>}
+              </div>
+            )}
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1520, fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    {["Exercise code", "GBS", "Domain", "PL3", "Toolkit", "Supervisor", "Submitted Date", "Delivery HC", "Right Sizing HC", "Production Support", "Capacity Creation", "Previous Step", "Previous Actor", "Previous Step At", "Aging", "Action"].map((heading) => <Th key={heading}>{heading}</Th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRecords.length ? visibleRecords.map((record) => (
+                    <tr key={record.exercise}>
+                      <Td style={{ fontWeight: 600 }}>{record.exercise}</Td>
+                      <Td>{record.gbsCenter}</Td>
+                      <Td>{record.domain}</Td>
+                      <Td>{record.pl3}</Td>
+                      <Td><button onClick={() => setToolkitInfo(record.toolkit)} style={{ border: "none", background: "transparent", padding: 0, color: teal, fontFamily: "inherit", fontSize: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }}>{record.toolkit}</button></Td>
+                      <Td>{record.supervisor}</Td>
+                      <Td>{record.submittedDate}</Td>
+                      <Td>{record.deliveryHC}</Td>
+                      <Td>{record.rsHC}</Td>
+                      <Td>{record.support}</Td>
+                      <Td><CapCreationCell value={record.capacityCreation} /></Td>
+                      <Td>{record.previousStep}</Td>
+                      <Td>{record.previousActor}</Td>
+                      <Td>{record.previousStepAt}</Td>
+                      <Td><Status v={record.agingDays >= 5 ? "bad" : record.agingDays >= 3 ? "warn" : "neutral"}>{record.agingDays} {record.agingDays === 1 ? "day" : "days"}</Status></Td>
+                      <Td><Btn onClick={() => onReview(record.exercise)}>Review</Btn></Td>
+                    </tr>
+                  )) : <tr><td colSpan={16} style={{ padding: 18, textAlign: "center", color: muted }}>No submitted records found.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <VolumePager total={filteredRecords.length} label="submitted records" page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} />
+          </>
         )}
-        {advancedFilterCount > 0 && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-            {submittedFrom && <button onClick={() => updateFilter(setSubmittedFrom, "")} style={{ border: `1px solid ${line}`, borderRadius: 999, padding: "5px 9px", background: "#fff", color: ink, fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Submitted after: {submittedFrom} ×</button>}
-            {submittedTo && <button onClick={() => updateFilter(setSubmittedTo, "")} style={{ border: `1px solid ${line}`, borderRadius: 999, padding: "5px 9px", background: "#fff", color: ink, fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}>Submitted before: {submittedTo} ×</button>}
-          </div>
+
+        {activeTab === "Archived" && (
+          <>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
+              <F label="Exercise Code">
+                <input value={exerciseFilter} onChange={(event) => updateFilter(setExerciseFilter, event.target.value)} placeholder="Search exercise code" style={{ ...filterControlStyle, width: 220 }} />
+              </F>
+              <F label="Toolkit">
+                <select value={toolkitFilter} onChange={(event) => updateFilter(setToolkitFilter, event.target.value)} style={{ ...filterControlStyle, width: 240 }}>
+                  {["All toolkits", ...Object.keys(toolkitMeta)].map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </F>
+              <F label="Final Status">
+                <select value={finalStatusFilter} onChange={(event) => updateFilter(setFinalStatusFilter, event.target.value)} style={{ ...filterControlStyle, width: 170 }}>
+                  {["All statuses", "Approved", "Rejected"].map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </F>
+              <Btn onClick={toggleMoreFilters} style={{ height: 36, minHeight: 36 }}>
+                <Filter size={14} />More Filters{advancedFilterCount ? ` (${advancedFilterCount})` : ""}
+              </Btn>
+            </div>
+            {moreFiltersOpen && (
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap", padding: 12, marginBottom: 12, border: `1px solid ${line}`, borderRadius: 7, background: bg }}>
+                <F label="Archived Date From"><input type="date" value={draftArchivedFrom} onChange={(e) => setDraftArchivedFrom(e.target.value)} style={{ ...filterControlStyle, width: 180 }} /></F>
+                <F label="Archived Date To"><input type="date" value={draftArchivedTo} onChange={(e) => setDraftArchivedTo(e.target.value)} style={{ ...filterControlStyle, width: 180 }} /></F>
+                <Btn onClick={clearAdvancedDraft} style={{ height: 36, minHeight: 36 }}>Clear</Btn>
+                <Btn variant="primary" onClick={applyAdvancedFilters} style={{ height: 36, minHeight: 36 }}>Apply Filters</Btn>
+              </div>
+            )}
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1180, fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <Th>Exercise code</Th><Th>Toolkit</Th><Th>Delivery HC</Th><Th>Right Sizing HC</Th><Th>Production Support</Th><Th>Capacity Creation</Th>
+                    <Th>Created Date</Th><Th>Submitted Date</Th><Th>Archived Date</Th><Th>Final Status</Th><Th>Review Duration</Th><Th>Action</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleArchived.length ? visibleArchived.map((row) => (
+                    <tr key={row.code}>
+                      <Td style={{ fontWeight: 600 }}>{row.code}</Td>
+                      <Td>{row.toolkit}</Td>
+                      <Td>{row.deliveryHC}</Td>
+                      <Td>{row.rsHC}</Td>
+                      <Td>{row.support}</Td>
+                      <Td><CapCreationCell value={row.capacityCreation} /></Td>
+                      <Td>{row.createdDate}</Td>
+                      <Td>{row.submittedDate}</Td>
+                      <Td>{row.archivedDate}</Td>
+                      <Td><Status v={row.finalStatus === "Approved" ? "good" : "bad"}>{row.finalStatus}</Status></Td>
+                      <Td>{row.reviewDuration}</Td>
+                      <Td><div style={{ display: "flex", gap: 6 }}><Btn onClick={() => onReview(row.code)}>Open</Btn></div></Td>
+                    </tr>
+                  )) : (
+                    <tr><td colSpan={12} style={{ padding: 18, textAlign: "center", color: muted }}>No archived exercises found.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <VolumePager total={filteredArchived.length} label="exercises" page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} />
+          </>
         )}
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1520, fontSize: 12 }}>
-            <thead>
-              <tr>
-                {["Exercise code", "GBS", "Domain", "PL3", "Toolkit", "Supervisor", "Submitted Date", "Delivery HC", "Right Sizing HC", "Production Support", "Capacity Creation", "Previous Step", "Previous Actor", "Previous Step At", "Aging", "Action"].map((heading) => <Th key={heading}>{heading}</Th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRecords.length ? visibleRecords.map((record) => (
-                <tr key={record.exercise}>
-                  <Td style={{ fontWeight: 600 }}>{record.exercise}</Td>
-                  <Td>{record.gbsCenter}</Td>
-                  <Td>{record.domain}</Td>
-                  <Td>{record.pl3}</Td>
-                  <Td><button onClick={() => setToolkitInfo(record.toolkit)} style={{ border: "none", background: "transparent", padding: 0, color: teal, fontFamily: "inherit", fontSize: "inherit", fontWeight: 600, cursor: "pointer", textAlign: "left" }}>{record.toolkit}</button></Td>
-                  <Td>{record.supervisor}</Td>
-                  <Td>{record.submittedDate}</Td>
-                  <Td>{record.deliveryHC}</Td>
-                  <Td>{record.rsHC}</Td>
-                  <Td>{record.support}</Td>
-                  <Td><CapCreationCell value={record.capacityCreation} /></Td>
-                  <Td>{record.previousStep}</Td>
-                  <Td>{record.previousActor}</Td>
-                  <Td>{record.previousStepAt}</Td>
-                  <Td><Status v={record.agingDays >= 5 ? "bad" : record.agingDays >= 3 ? "warn" : "neutral"}>{record.agingDays} {record.agingDays === 1 ? "day" : "days"}</Status></Td>
-                  <Td><Btn onClick={() => onReview(record.exercise)}>Review</Btn></Td>
-                </tr>
-              )) : <tr><td colSpan={16} style={{ padding: 18, textAlign: "center", color: muted }}>No submitted records found.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        <VolumePager total={filteredRecords.length} label="submitted records" page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1); }} />
       </Panel>
       <ToolkitInfoDialog open={Boolean(toolkitInfo)} onOpenChange={(open) => { if (!open) setToolkitInfo(""); }} toolkit={toolkitInfo} />
     </>
@@ -1876,54 +2022,47 @@ const hoMeta: Record<HOScreen, { title: string; subtitle: string }> = {
   benchmark:   { title: "Benchmarking",                  subtitle: "Compare productivity and cycle time across the same PL3." },
 };
 
-function HOView({ onBack }: { onBack: () => void }) {
+function HOView({
+  navKey,
+  initialScreen,
+  onMeta,
+}: {
+  navKey: string;
+  initialScreen?: string;
+  onMeta: (meta: { title: string; subtitle: string }) => void;
+}) {
   const [screen, setScreen] = useState<HOScreen>(() => {
-    const s = readPrototypeQuery().get("screen");
+    const s = initialScreen ?? navKey;
     return s === "dashboard" || s === "repository" || s === "supportrepo" || s === "benchmark"
       ? s
       : "dashboard";
   });
-  const navItems = [
-    { id: "dashboard", label: "Global Dashboard", num: "01" },
-    { id: "repository", label: "RST Repository", num: "02" },
-    { id: "supportrepo", label: "Support Repository", num: "03" },
-    { id: "benchmark", label: "Benchmarking", num: "04" },
-  ];
+
+  const prevNavKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevNavKey.current === null) {
+      prevNavKey.current = navKey;
+      return;
+    }
+    if (prevNavKey.current !== navKey) {
+      prevNavKey.current = navKey;
+      if (navKey === "dashboard" || navKey === "repository" || navKey === "supportrepo" || navKey === "benchmark") {
+        setScreen(navKey);
+      }
+    }
+  }, [navKey]);
+
+  useEffect(() => {
+    onMeta(hoMeta[screen]);
+  }, [screen, onMeta]);
 
   return (
-    <AppShell
-      sidebar={
-        <Sidebar
-          logo="HO"
-          title="RST Governance"
-          subtitle="Global repository cockpit"
-          byline="Head Office view for monitoring RST completion, aging, and YTD capacity creation."
-          navItems={navItems}
-          active={screen}
-          onNav={(id) => setScreen(id as HOScreen)}
-        >
-          <button onClick={onBack} style={{ marginTop: 20, width: "100%", border: "1px solid rgba(255,255,255,.2)", borderRadius: 7, background: "transparent", color: "#b9c8d2", padding: "8px 10px", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
-            ← Switch Role
-          </button>
-        </Sidebar>
-      }
-      header={
-        <Header
-          left={
-            <>
-              <h1 style={{ margin: "0 0 3px", fontSize: 20, fontWeight: 700 }}>{hoMeta[screen].title}</h1>
-              <div style={{ color: muted, fontSize: 12 }}>{hoMeta[screen].subtitle}</div>
-            </>
-          }
-          right={<Status v="neutral">Central governance notification view</Status>}
-        />
-      }
-    >
+    <>
       {screen === "dashboard" && <HODashboard />}
       {screen === "repository" && <HORepository />}
       {screen === "supportrepo" && <HOSupportRepo />}
       {screen === "benchmark" && <HOBenchmark />}
-    </AppShell>
+    </>
   );
 }
 
@@ -2712,10 +2851,34 @@ type SupScreen =
   | "tms" | "support" | "calendar" | "volume" | "monthly"
   | "slot" | "scenarios";
 
+type ExerciseCreateParams = {
+  toolkit: string;
+  sizingMonth: string;
+  slotStartDate: string;
+  slotWeeks: string;
+  tmsFrom: string;
+  tmsTo: string;
+};
+
+const DEFAULT_EXERCISE_CREATE_PARAMS: ExerciseCreateParams = {
+  toolkit: "Bank Rec Manual Check",
+  sizingMonth: "2026-07",
+  slotStartDate: "2026-07-01",
+  slotWeeks: "4",
+  tmsFrom: "2026-01-01",
+  tmsTo: "2026-06-30",
+};
+
+function archiveSeedForToolkit(toolkit: string): string | null {
+  if (toolkit === "Bank Rec Manual Check") return "RST-Q2-CHN-003";
+  if (toolkit === "AP Classification Desk") return "RST-Q1-CHN-015";
+  return null;
+}
+
 const supMeta: Record<SupScreen, { title: string; subtitle: string }> = {
   access:          { title: "Supervisor Workspace",          subtitle: "Current toolkit setup, module readiness, and RST exercises for this workspace." },
-  exercise:        { title: "RST Exercises",                 subtitle: "All quarterly exercises for your team." },
-  config:          { title: "Toolkit Configuration",         subtitle: "Manage toolkits and their process mappings." },
+  exercise:        { title: "RST Exercises",                 subtitle: "Create and manage exercises. " },
+  config:          { title: "Toolkits",                      subtitle: "Manage All Toolkits — PL3, subtasks, and Shared KPI." },
   "toolkit-form":  { title: "Add / Edit Toolkit",            subtitle: "Define toolkit name, process hierarchy, and subtasks." },
   dashboard:       { title: "Dashboard",                     subtitle: "Capacity gap, SLA health, and simulation status at a glance." },
   setup:           { title: "Team Setup",                    subtitle: "Headcount, SLA rules, and capacity inputs for the selected toolkit." },
@@ -2725,156 +2888,151 @@ const supMeta: Record<SupScreen, { title: string; subtitle: string }> = {
   volume:          { title: "Volume Input",                  subtitle: "Monthly, daily, and per-slot volume for the current exercise." },
   monthly:         { title: "Sizing Simulation",             subtitle: "Review monthly and daily Right Sizing HC results." },
   slot:            { title: "Slot Simulation",               subtitle: "Validate shift timing against arrival volume and SLA." },
-  "exercise-info":  { title: "Exercise",    subtitle: "Toolkit context, exercise settings, and scenario overview." },
+  "exercise-info":  { title: "Exercise",    subtitle: "Exercise parameters, Associated Data (seeded from last Approved archive), and scenarios." },
   "submission-details": { title: "Submitted Exercise Details", subtitle: "Read-only snapshot of the official scenario, associated evidence, simulation results, and approval history." },
-  "scenario-form":  { title: "Scenario",          subtitle: "Define scenario assumptions and run the sizing simulation." },
-  "scenario-details": { title: "Scenario Details", subtitle: "Read-only official scenario inputs, associated data, and simulation results." },
+  "scenario-form":  { title: "Scenario",          subtitle: "Scenario assumptions and sizing simulation. Periods and Associated Data are set on the Exercise." },
+  "scenario-details": { title: "Scenario Details", subtitle: "Read-only scenario assumptions and simulation results." },
   scenarios:       { title: "Scenario Comparison",           subtitle: "Compare scenarios and select one as the official submission." },
 };
 
-function SupervisorView({ onBack }: { onBack: () => void }) {
+function SupervisorView({
+  navKey,
+  initialScreen,
+  onMeta,
+}: {
+  navKey: string;
+  initialScreen?: string;
+  onMeta: (meta: { title: string; subtitle: string }) => void;
+}) {
   const [screen, setScreen] = useState<SupScreen>(() => {
-    const s = readPrototypeQuery().get("screen") as SupScreen | null;
-    return s && s in supMeta ? s : "access";
+    const s = (initialScreen ?? navKey) as SupScreen | null;
+    if (s === "access" || s === "setup" || s === "tms" || s === "support" || s === "calendar" || s === "volume") return "exercise";
+    return s && s in supMeta ? s : "exercise";
   });
-  const [globalToolkit, setGlobalToolkit] = useState(() => {
+  const [exerciseToolkit, setExerciseToolkit] = useState(() => {
     const q = readPrototypeQuery();
     const requested = q.get("toolkit");
-    if (requested === "auto") return Object.keys(toolkitMeta)[0] ?? "";
+    if (requested === "auto") return Object.keys(toolkitMeta)[0] ?? DEFAULT_EXERCISE_CREATE_PARAMS.toolkit;
     if (requested && toolkitMeta[requested]) return requested;
-    return "";
+    return DEFAULT_EXERCISE_CREATE_PARAMS.toolkit;
   });
-  const [toolkitMgmtOpen, setToolkitMgmtOpen] = useState(() => {
-    const d = readPrototypeQuery().get("dialog");
-    return d === "toolkits" || d === "toolkit-form";
-  });
-  const [toolkitMgmtView, setToolkitMgmtView] = useState<"list" | "edit">(() =>
-    readPrototypeQuery().get("dialog") === "toolkit-form" ? "edit" : "list"
-  );
   const [createExerciseOpen, setCreateExerciseOpen] = useState(() => readPrototypeQuery().get("dialog") === "create-exercise");
-  const [dashCtx, setDashCtx] = useState<{ exerciseNo: string; scenarioId: string } | null>(null);
+  const [dashCtx] = useState<{ exerciseNo: string; scenarioId: string } | null>(null);
   const [readonlyScenarioId, setReadonlyScenarioId] = useState("S5");
   const [exerciseSubmitted, setExerciseSubmitted] = useState(false);
   const [currentExerciseCode, setCurrentExerciseCode] = useState("RST-Q3-CHN-001");
+  const [exerciseCreateParams, setExerciseCreateParams] = useState<ExerciseCreateParams>(() => ({
+    ...DEFAULT_EXERCISE_CREATE_PARAMS,
+    toolkit: (() => {
+      const requested = readPrototypeQuery().get("toolkit");
+      if (requested === "auto") return Object.keys(toolkitMeta)[0] ?? DEFAULT_EXERCISE_CREATE_PARAMS.toolkit;
+      if (requested && toolkitMeta[requested]) return requested;
+      return DEFAULT_EXERCISE_CREATE_PARAMS.toolkit;
+    })(),
+  }));
   const [submissionExerciseNo, setSubmissionExerciseNo] = useState("RST-Q3-CHN-011");
   const [deletedExerciseCodes, setDeletedExerciseCodes] = useState<string[]>([]);
+  const [toolkitFormMode, setToolkitFormMode] = useState<"add" | "edit">("add");
+  const [editingToolkitName, setEditingToolkitName] = useState("");
   const openSubmission = (exerciseCode: string) => {
     setSubmissionExerciseNo(exerciseCode);
     setScreen("submission-details");
   };
+  const openAddToolkit = () => {
+    setToolkitFormMode("add");
+    setEditingToolkitName("");
+    setScreen("toolkit-form");
+  };
+  const openEditToolkit = (toolkitName: string) => {
+    setToolkitFormMode("edit");
+    setEditingToolkitName(toolkitName);
+    setScreen("toolkit-form");
+  };
+  const openInProgressExercise = (exerciseCode: string, toolkitName?: string) => {
+    const toolkit = toolkitName && toolkitMeta[toolkitName]
+      ? toolkitName
+      : (exerciseToolkit && toolkitMeta[exerciseToolkit] ? exerciseToolkit : DEFAULT_EXERCISE_CREATE_PARAMS.toolkit);
+    setExerciseToolkit(toolkit);
+    setExerciseCreateParams((prev) => ({ ...prev, toolkit }));
+    setCurrentExerciseCode(exerciseCode);
+    setExerciseSubmitted(false);
+    setScreen("exercise-info");
+  };
 
-  const navItems = [
-    { id: "access", label: "Access & Workspace", num: "01" },
-    { id: "exercise", label: "Exercise", num: "02" },
-    { id: "setup", label: "Team Setup", num: "03" },
-    { id: "tms", label: "TMS", num: "04" },
-    { id: "support", label: "Production Support", num: "05" },
-    { id: "calendar", label: "Calendar", num: "06" },
-    { id: "volume", label: "Volume Input", num: "07" },
-  ];
+  const prevNavKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevNavKey.current === null) {
+      prevNavKey.current = navKey;
+      return;
+    }
+    if (prevNavKey.current !== navKey) {
+      prevNavKey.current = navKey;
+      if (navKey === "config" || navKey === "exercise") {
+        setScreen(navKey);
+      }
+    }
+  }, [navKey]);
+
+  useEffect(() => {
+    if (screen === "toolkit-form") {
+      onMeta({
+        title: toolkitFormMode === "edit" ? "Edit Toolkit" : "Add Toolkit",
+        subtitle: toolkitFormMode === "edit"
+          ? `Update process mapping, subtasks, and Shared KPI for ${editingToolkitName || "this toolkit"}.`
+          : "Define toolkit name, process hierarchy, and subtasks.",
+      });
+      return;
+    }
+    const title = screen === "dashboard" && dashCtx
+      ? `${dashCtx.exerciseNo} · ${dashCtx.scenarioId}`
+      : (supMeta[screen]?.title ?? "Exercise");
+    onMeta({ title, subtitle: supMeta[screen]?.subtitle ?? "" });
+  }, [screen, dashCtx, onMeta, toolkitFormMode, editingToolkitName]);
 
   return (
     <>
-    <AppShell
-      sidebar={
-        <Sidebar
-          logo="RST"
-          title="Right Sizing Tool"
-          subtitle="GBS capacity planning"
-          byline="Prototype · Supervisor view"
-          navItems={navItems}
-          active={screen === "toolkit-form" ? "config" : screen === "exercise-info" || screen === "submission-details" || screen === "scenario-form" || screen === "scenario-details" ? "exercise" : screen}
-          onNav={(id) => setScreen(id as SupScreen)}
-        >
-          <button onClick={onBack} style={{ marginTop: 16, width: "100%", border: "1px solid rgba(255,255,255,.2)", borderRadius: 7, background: "transparent", color: "#b9c8d2", padding: "8px 10px", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
-            ← Switch Role
-          </button>
-        </Sidebar>
-      }
-      header={
-        <Header
-          left={
-            <>
-              <h1 style={{ margin: "0 0 3px", fontSize: 20, fontWeight: 700 }}>
-                {screen === "dashboard" && dashCtx ? `${dashCtx.exerciseNo} · ${dashCtx.scenarioId}` : supMeta[screen].title}
-              </h1>
-              <div style={{ color: muted, fontSize: 12 }}>{supMeta[screen].subtitle}</div>
-            </>
-          }
-          right={
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 0, border: `1px solid ${line}`, borderRadius: 6, background: "#fff", overflow: "hidden" }}>
-                <button
-                  onClick={() => {
-                    if (!globalToolkit || !toolkitMeta[globalToolkit]) {
-                      toast.warning("Please select a toolkit first.");
-                      setToolkitMgmtView("list");
-                      setToolkitMgmtOpen(true);
-                      return;
-                    }
-                    setToolkitMgmtView("edit");
-                    setToolkitMgmtOpen(true);
-                  }}
-                  title={globalToolkit ? "Edit current toolkit" : "Select a toolkit"}
-                  style={{ padding: "5px 12px", border: "none", background: "transparent", fontFamily: "inherit", fontSize: 13, fontWeight: globalToolkit ? 600 : 400, color: globalToolkit ? ink : muted, borderRight: `1px solid ${line}`, cursor: "pointer" }}
-                >
-                  {globalToolkit || "No toolkit selected"}
-                </button>
-                <button
-                  onClick={() => {
-                    setToolkitMgmtView("list");
-                    setToolkitMgmtOpen(true);
-                  }}
-                  title="Manage all toolkits"
-                  style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "5px 9px", border: "none", background: "transparent", cursor: "pointer", color: muted }}
-                >
-                  <Settings size={13} />
-                </button>
-              </div>
-              <Status v="neutral">Chen Wei · Supervisor</Status>
-            </div>
-          }
-        />
-      }
-    >
-      {screen === "access" && <SupAccess onNav={setScreen} toolkit={globalToolkit} deletedExerciseCodes={deletedExerciseCodes} onCreateExercise={() => setCreateExerciseOpen(true)} onOpenInProgress={(exerciseCode) => { setCurrentExerciseCode(exerciseCode); setExerciseSubmitted(false); setScreen("exercise-info"); }} onOpenSubmission={openSubmission} onEditToolkit={() => { setToolkitMgmtView("edit"); setToolkitMgmtOpen(true); }} onManageToolkits={() => { setToolkitMgmtView("list"); setToolkitMgmtOpen(true); }} />}
-      {screen === "exercise" && <SupExerciseList onNav={setScreen} toolkit={globalToolkit} deletedExerciseCodes={deletedExerciseCodes} onCreateExercise={() => setCreateExerciseOpen(true)} onOpenInProgress={(exerciseCode) => { setCurrentExerciseCode(exerciseCode); setExerciseSubmitted(false); setScreen("exercise-info"); }} onOpenSubmission={openSubmission} />}
-      {screen === "exercise-info" && <SupExerciseInfo onNav={setScreen} toolkit={globalToolkit} exerciseNo={currentExerciseCode} submitted={exerciseSubmitted} onSubmitted={() => setExerciseSubmitted(true)} onDeleteExercise={() => { setDeletedExerciseCodes((current) => [...current, currentExerciseCode]); setScreen("exercise"); }} onOpenScenario={(scenarioId) => { setReadonlyScenarioId(scenarioId); setScreen("scenario-details"); }} onOpenSubmission={() => openSubmission(currentExerciseCode)} />}
+      {screen === "exercise" && <SupExerciseList onNav={setScreen} deletedExerciseCodes={deletedExerciseCodes} onCreateExercise={() => setCreateExerciseOpen(true)} onOpenInProgress={openInProgressExercise} onOpenSubmission={openSubmission} />}
+      {screen === "exercise-info" && <SupExerciseInfo onNav={setScreen} toolkit={exerciseToolkit} exerciseNo={currentExerciseCode} createParams={exerciseCreateParams} submitted={exerciseSubmitted} onSubmitted={() => setExerciseSubmitted(true)} onDeleteExercise={() => { setDeletedExerciseCodes((current) => [...current, currentExerciseCode]); setScreen("exercise"); }} onOpenScenario={(scenarioId) => { setReadonlyScenarioId(scenarioId); setScreen("scenario-details"); }} onOpenSubmission={() => openSubmission(currentExerciseCode)} />}
       {screen === "submission-details" && <SubmittedExerciseDetails mode="supervisor" exerciseNo={submissionExerciseNo} onBack={() => setScreen("exercise")} />}
-      {screen === "scenario-form" && <SupScenarioForm onNav={setScreen} toolkit={globalToolkit} />}
-      {screen === "scenario-details" && <ReadOnlyScenarioDetails onNav={setScreen} toolkit={globalToolkit} scenarioId={readonlyScenarioId} />}
-      {screen === "config" && <SupConfig onNav={setScreen} />}
-      {screen === "toolkit-form" && <SupToolkitForm onNav={setScreen} />}
+      {screen === "scenario-form" && <SupScenarioForm onNav={setScreen} toolkit={exerciseToolkit} createParams={exerciseCreateParams} exerciseNo={currentExerciseCode} />}
+      {screen === "scenario-details" && <ReadOnlyScenarioDetails onNav={setScreen} toolkit={exerciseToolkit} scenarioId={readonlyScenarioId} exerciseNo={currentExerciseCode} />}
+      {screen === "config" && (
+        <SupConfig
+          onNav={setScreen}
+          onAddToolkit={openAddToolkit}
+          onEditToolkit={openEditToolkit}
+          onCreateExercise={(toolkitName) => {
+            setExerciseToolkit(toolkitName);
+            setCreateExerciseOpen(true);
+          }}
+        />
+      )}
+      {screen === "toolkit-form" && (
+        <SupToolkitForm
+          onNav={setScreen}
+          mode={toolkitFormMode}
+          toolkitName={editingToolkitName}
+        />
+      )}
       {screen === "dashboard" && <SupDashboard onNav={setScreen} />}
-      {screen === "setup" && <SupSetup toolkit={globalToolkit} onToolkitChange={setGlobalToolkit} />}
-      {screen === "tms" && <SupTMS toolkit={globalToolkit} />}
-      {screen === "support" && <SupSupport toolkit={globalToolkit} onToolkitChange={setGlobalToolkit} />}
-      {screen === "calendar" && <SupCalendar toolkit={globalToolkit} />}
-      {screen === "volume" && <SupVolume toolkit={globalToolkit} />}
       {screen === "monthly" && <SupMonthly />}
       {screen === "slot" && <SupSlot />}
       {screen === "scenarios" && <SupScenarios />}
-    </AppShell>
 
-    <CreateExerciseDialog
-      open={createExerciseOpen}
-      onOpenChange={setCreateExerciseOpen}
-      toolkit={globalToolkit}
-      onConfirm={() => {
-        setCreateExerciseOpen(false);
-        setScreen("exercise-info");
-      }}
-    />
-
-    <ToolkitManagementDialog
-      open={toolkitMgmtOpen}
-      onOpenChange={setToolkitMgmtOpen}
-      currentToolkit={globalToolkit}
-      initialView={toolkitMgmtView}
-      onCurrentToolkitSaved={(toolkitName) => {
-        setGlobalToolkit(toolkitName);
-      }}
-    />
+      <CreateExerciseDialog
+        open={createExerciseOpen}
+        onOpenChange={setCreateExerciseOpen}
+        initialToolkit={exerciseToolkit}
+        onConfirm={(params) => {
+          setExerciseToolkit(params.toolkit);
+          setExerciseCreateParams(params);
+          setCurrentExerciseCode("RST-Q3-CHN-020");
+          setExerciseSubmitted(false);
+          setCreateExerciseOpen(false);
+          setScreen("exercise-info");
+          toast.success("Exercise created. Associated Data seeded from the latest Approved archive.");
+        }}
+      />
     </>
   );
 }
@@ -3345,49 +3503,167 @@ const toolkitMeta: Record<string, { gbsCenter: string; domain: string; pl1: stri
   "Booking Amendment Desk":  { gbsCenter: "GBS Philippines", domain: "Customer Care", pl1: "Booking",          pl2: "Booking Amendments",  pl3: "BOOKING AMENDMENTS",  subtasks: ["Booking amendment", "Confirmation check"] },
 };
 
-function CreateExerciseDialog({ open, onOpenChange, toolkit, onConfirm }: {
+function CreateExerciseDialog({ open, onOpenChange, initialToolkit, onConfirm }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  toolkit: string;
-  onConfirm: () => void;
+  initialToolkit: string;
+  onConfirm: (params: ExerciseCreateParams) => void;
 }) {
-  const meta = toolkitMeta[toolkit] ?? null;
+  const toolkitOptions = Object.keys(toolkitMeta);
+  const [toolkit, setToolkit] = useState(initialToolkit && toolkitMeta[initialToolkit] ? initialToolkit : toolkitOptions[0] ?? "");
+  const [sizingMonth, setSizingMonth] = useState(DEFAULT_EXERCISE_CREATE_PARAMS.sizingMonth);
+  const [slotStartDate, setSlotStartDate] = useState(DEFAULT_EXERCISE_CREATE_PARAMS.slotStartDate);
+  const [slotWeeks, setSlotWeeks] = useState(DEFAULT_EXERCISE_CREATE_PARAMS.slotWeeks);
+  const [tmsFrom, setTmsFrom] = useState(DEFAULT_EXERCISE_CREATE_PARAMS.tmsFrom);
+  const [tmsTo, setTmsTo] = useState(DEFAULT_EXERCISE_CREATE_PARAMS.tmsTo);
   const today = new Date();
   const createdDate = `${String(today.getDate()).padStart(2, "0")} ${MONTH_NAMES[today.getMonth()]} ${today.getFullYear()}`;
+  const periodInputStyle: React.CSSProperties = {
+    flex: 1,
+    border: `1px solid ${line}`,
+    borderRadius: 5,
+    padding: "5px 8px",
+    fontSize: 13,
+    fontFamily: "inherit",
+  };
+  const archiveSeed = archiveSeedForToolkit(toolkit);
+
+  useEffect(() => {
+    if (!open) return;
+    setToolkit(initialToolkit && toolkitMeta[initialToolkit] ? initialToolkit : toolkitOptions[0] ?? "");
+    setSizingMonth(DEFAULT_EXERCISE_CREATE_PARAMS.sizingMonth);
+    setSlotStartDate(DEFAULT_EXERCISE_CREATE_PARAMS.slotStartDate);
+    setSlotWeeks(DEFAULT_EXERCISE_CREATE_PARAMS.slotWeeks);
+    setTmsFrom(DEFAULT_EXERCISE_CREATE_PARAMS.tmsFrom);
+    setTmsTo(DEFAULT_EXERCISE_CREATE_PARAMS.tmsTo);
+  }, [open, initialToolkit]);
+
+  const handleConfirm = () => {
+    if (!toolkit || !toolkitMeta[toolkit]) {
+      toast.warning("Please select a Toolkit.");
+      return;
+    }
+    if (!sizingMonth) {
+      toast.warning("Please select a Sizing Month.");
+      return;
+    }
+    if (!slotStartDate) {
+      toast.warning("Please select a Slot Period start date.");
+      return;
+    }
+    if (!tmsFrom || !tmsTo) {
+      toast.warning("Please select a TMS period.");
+      return;
+    }
+    if (tmsFrom > tmsTo) {
+      toast.warning("TMS period end must be on or after the start date.");
+      return;
+    }
+    onConfirm({ toolkit, sizingMonth, slotStartDate, slotWeeks, tmsFrom, tmsTo });
+  };
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 200 }} />
-        <Dialog.Content style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "#fff", borderRadius: 10, boxShadow: "0 8px 40px rgba(0,0,0,.18)", width: 620, maxWidth: "92vw", maxHeight: "88vh", zIndex: 201, overflow: "auto" }}>
+        <Dialog.Content style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "#fff", borderRadius: 10, boxShadow: "0 8px 40px rgba(0,0,0,.18)", width: 680, maxWidth: "92vw", maxHeight: "88vh", zIndex: 201, overflow: "auto" }}>
           <div style={{ padding: "20px 24px 16px", borderBottom: `1px solid ${line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
               <Dialog.Title style={{ margin: "0 0 3px", fontSize: 16, fontWeight: 700, color: ink }}>Create New Exercise</Dialog.Title>
-              <Dialog.Description style={{ margin: 0, fontSize: 12, color: muted }}>Confirm the exercise details before creating.</Dialog.Description>
+              <Dialog.Description style={{ margin: 0, fontSize: 12, color: muted }}>
+                Multiple In Progress exercises are allowed for the same Toolkit.
+              </Dialog.Description>
             </div>
             <Dialog.Close asChild><button style={{ border: "none", background: "none", fontSize: 20, cursor: "pointer", color: muted, lineHeight: 1 }}>×</button></Dialog.Close>
           </div>
           <div style={{ padding: "18px 24px 24px" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 20 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 16 }}>
               <tbody>
                 <tr>
-                  <Td style={{ color: muted, width: "40%", paddingLeft: 0 }}>Exercise No</Td>
-                  <Td style={{ color: ink, fontWeight: 600 }}>RST-Q3-CHN-001</Td>
+                  <Td style={{ color: muted, width: "28%", paddingLeft: 0 }}>Exercise No</Td>
+                  <Td style={{ color: ink, fontWeight: 600 }}>RST-Q3-CHN-020</Td>
                 </tr>
                 <tr>
                   <Td style={{ color: muted, paddingLeft: 0 }}>Created</Td>
                   <Td style={{ color: ink }}>{createdDate}</Td>
                 </tr>
                 <tr>
-                  <Td style={{ color: muted, paddingLeft: 0 }}>Toolkit</Td>
-                  <Td style={{ color: ink, fontWeight: 600 }}>{meta ? toolkit : "—"}</Td>
+                  <Td style={{ color: muted, paddingLeft: 0, verticalAlign: "top", paddingTop: 12 }}>Toolkit</Td>
+                  <Td style={{ paddingTop: 8, paddingBottom: 8 }}>
+                    <select
+                      value={toolkit}
+                      onChange={(e) => setToolkit(e.target.value)}
+                      style={{ ...periodInputStyle, maxWidth: 320 }}
+                    >
+                      {toolkitOptions.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </Td>
+                </tr>
+                <tr>
+                  <Td style={{ color: muted, paddingLeft: 0, verticalAlign: "top", paddingTop: 12 }}>Sizing Month</Td>
+                  <Td style={{ paddingTop: 8, paddingBottom: 8 }}>
+                    <input
+                      type="month"
+                      value={sizingMonth}
+                      onChange={(e) => setSizingMonth(e.target.value)}
+                      style={{ ...periodInputStyle, maxWidth: 200 }}
+                    />
+                    <ScenarioSizingDerivedHint sizingMonth={sizingMonth} />
+                  </Td>
+                </tr>
+                <tr>
+                  <Td style={{ color: muted, paddingLeft: 0, verticalAlign: "top", paddingTop: 12 }}>Slot Period</Td>
+                  <Td style={{ paddingTop: 8, paddingBottom: 8 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: muted }}>
+                        Start date
+                        <input
+                          type="date"
+                          value={slotStartDate}
+                          onChange={(e) => setSlotStartDate(e.target.value)}
+                          style={{ ...periodInputStyle, maxWidth: 180 }}
+                        />
+                      </label>
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: muted }}>
+                        Weeks
+                        <select
+                          value={slotWeeks}
+                          onChange={(e) => setSlotWeeks(e.target.value)}
+                          style={{ ...periodInputStyle, maxWidth: 100, flex: "none" }}
+                        >
+                          {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((w) => (
+                            <option key={w} value={w}>{w}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <ScenarioSlotDerivedHint startDate={slotStartDate} weeks={Number(slotWeeks) || 1} />
+                  </Td>
+                </tr>
+                <tr>
+                  <Td style={{ color: muted, paddingLeft: 0 }}>TMS period</Td>
+                  <Td>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="date" value={tmsFrom} onChange={(e) => setTmsFrom(e.target.value)} style={periodInputStyle} />
+                      <span style={{ color: muted, fontSize: 13, flexShrink: 0 }}>to</span>
+                      <input type="date" value={tmsTo} onChange={(e) => setTmsTo(e.target.value)} style={periodInputStyle} />
+                    </div>
+                  </Td>
                 </tr>
               </tbody>
             </table>
 
+            <div style={{ marginBottom: 18, padding: "10px 12px", borderRadius: 7, background: teal2, color: ink, fontSize: 12, lineHeight: 1.45 }}>
+              Associated Data will be initialized from the latest Approved archive for this Toolkit
+              {archiveSeed ? <> (<span style={{ fontWeight: 600 }}>{archiveSeed}</span>)</> : null}.
+              Multiple In Progress copies of the same Toolkit are allowed.
+            </div>
+
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
-              <Btn variant="primary" onClick={onConfirm}>Confirm</Btn>
+              <Btn variant="primary" onClick={handleConfirm}>Confirm</Btn>
             </div>
           </div>
         </Dialog.Content>
@@ -3396,12 +3672,12 @@ function CreateExerciseDialog({ open, onOpenChange, toolkit, onConfirm }: {
   );
 }
 
-function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercise, onOpenInProgress, onOpenSubmission }: { onNav: (s: SupScreen) => void; toolkit: string; deletedExerciseCodes: string[]; onCreateExercise: () => void; onOpenInProgress: (exerciseCode: string) => void; onOpenSubmission: (exerciseCode: string) => void }) {
-  const toolkitReady = Boolean(toolkit && toolkitMeta[toolkit]);
+function SupExerciseList({ onNav, deletedExerciseCodes, onCreateExercise, onOpenInProgress, onOpenSubmission }: { onNav: (s: SupScreen) => void; deletedExerciseCodes: string[]; onCreateExercise: () => void; onOpenInProgress: (exerciseCode: string, toolkitName?: string) => void; onOpenSubmission: (exerciseCode: string) => void }) {
   const [activeTab, setActiveTab] = useState<"In Progress" | "Under Review" | "Archived">("In Progress");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [exerciseCodeFilter, setExerciseCodeFilter] = useState("");
+  const [toolkitFilter, setToolkitFilter] = useState("All toolkits");
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [officialScenarioFilter, setOfficialScenarioFilter] = useState("All scenarios");
@@ -3427,26 +3703,32 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
     { code: "RST-Q3-CHN-001", toolkit: "Bank Rec Manual Check", createdDate: "22 Jul 2026", createdDateValue: "2026-07-22", officialScenario: "S5", deliveryHC: "10.0", rsHC: "8.6", support: "1.3", capacityCreation: "+0.1" },
     { code: "RST-Q3-CHN-004", toolkit: "Bank Rec Manual Check", createdDate: "18 Jul 2026", createdDateValue: "2026-07-18", officialScenario: "—", deliveryHC: "—", rsHC: "—", support: "—", capacityCreation: "—" },
     { code: "RST-Q3-CHN-007", toolkit: "Bank Rec Manual Check", createdDate: "15 Jul 2026", createdDateValue: "2026-07-15", officialScenario: "S3", deliveryHC: "10.0", rsHC: "10.0", support: "1.3", capacityCreation: "-1.3" },
+    { code: "RST-Q3-CHN-022", toolkit: "AP Classification Desk", createdDate: "14 Jul 2026", createdDateValue: "2026-07-14", officialScenario: "—", deliveryHC: "—", rsHC: "—", support: "—", capacityCreation: "—" },
   ]);
   const [reviewRows, setReviewRows] = useState([
     { code: "RST-Q3-CHN-009", toolkit: "Bank Rec Manual Check", createdDate: "20 Jul 2026", submittedDate: "2026-07-23", deliveryHC: "10.0", rsHC: "10.0", support: "1.3", capacityCreation: "-1.3", reviewStage: "Manager Review", reviewer: "Grace Li", aging: "1 day", status: "Pending Review", officialScenario: "S3" },
     { code: "RST-Q3-CHN-011", toolkit: "Bank Rec Manual Check", createdDate: "18 Jul 2026", submittedDate: "2026-07-21", deliveryHC: "10.1", rsHC: "8.5", support: "1.3", capacityCreation: "+0.3", reviewStage: "Center Delivery Head Review", reviewer: "Ramesh Kumar", aging: "3 days", status: "Pending Review", officialScenario: "S4" },
     { code: "RST-Q3-CHN-014", toolkit: "Bank Rec Manual Check", createdDate: "12 Jul 2026", submittedDate: "2026-07-18", deliveryHC: "10.0", rsHC: "8.6", support: "1.3", capacityCreation: "+0.1", reviewStage: "Local Transformation Head Review", reviewer: "Allen HE", aging: "6 days", status: "Awaiting Final Approval", officialScenario: "S5" },
     { code: "RST-Q3-CHN-001", toolkit: "Bank Rec Manual Check", createdDate: "16 Jul 2026", submittedDate: "2026-07-22", deliveryHC: "10.0", rsHC: "8.6", support: "1.3", capacityCreation: "+0.1", reviewStage: "Manager Review", reviewer: "Grace Li", aging: "2 days", status: "Pending Review", officialScenario: "S5" },
+    { code: "RST-Q3-CHN-018", toolkit: "Booking Amendment Desk", createdDate: "19 Jul 2026", submittedDate: "2026-07-21", deliveryHC: "18.5", rsHC: "16.5", support: "1.2", capacityCreation: "-1.2", reviewStage: "Manager Review", reviewer: "Grace Li", aging: "3 days", status: "Pending Review", officialScenario: "S2" },
   ]);
   const [archivedRows] = useState([
     { code: "RST-Q2-CHN-003", toolkit: "Bank Rec Manual Check", createdDate: "2026-04-08", submittedDate: "2026-05-12", archivedDate: "2026-05-19", deliveryHC: "10.1", rsHC: "8.5", support: "1.3", capacityCreation: "+0.3", finalStatus: "Approved", reviewDuration: "7 days" },
     { code: "RST-Q2-CHN-009", toolkit: "Bank Rec Manual Check", createdDate: "2026-04-22", submittedDate: "2026-05-28", archivedDate: "2026-06-04", deliveryHC: "10.0", rsHC: "10.0", support: "1.3", capacityCreation: "-1.3", finalStatus: "Rejected", reviewDuration: "7 days" },
     { code: "RST-Q1-CHN-015", toolkit: "AP Classification Desk", createdDate: "2026-01-16", submittedDate: "2026-02-10", archivedDate: "2026-02-14", deliveryHC: "14.83", rsHC: "13.00", support: "6.20", capacityCreation: "-4.37", finalStatus: "Approved", reviewDuration: "4 days" },
   ]);
+  const toolkitOptions = ["All toolkits", ...Object.keys(toolkitMeta)];
+  const matchesToolkit = (toolkit: string) => toolkitFilter === "All toolkits" || toolkit === toolkitFilter;
   const visibleRows = rows.filter((row) =>
     !deletedExerciseCodes.includes(row.code) &&
+    matchesToolkit(row.toolkit) &&
     row.code.toLowerCase().includes(exerciseCodeFilter.trim().toLowerCase()) &&
     (!createdFrom || row.createdDateValue >= createdFrom) &&
     (!createdTo || row.createdDateValue <= createdTo) &&
     (officialScenarioFilter === "All scenarios" || (officialScenarioFilter === "Assigned" ? row.officialScenario !== "—" : row.officialScenario === "—"))
   );
   const visibleReviewRows = reviewRows.filter((row) =>
+    matchesToolkit(row.toolkit) &&
     row.code.toLowerCase().includes(exerciseCodeFilter.trim().toLowerCase()) &&
     (reviewStageFilter === "All stages" || row.reviewStage === reviewStageFilter) &&
     (reviewerFilter === "All reviewers" || row.reviewer === reviewerFilter) &&
@@ -3455,6 +3737,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
     (!submittedTo || row.submittedDate <= submittedTo)
   );
   const visibleArchivedRows = archivedRows.filter((row) =>
+    matchesToolkit(row.toolkit) &&
     row.code.toLowerCase().includes(exerciseCodeFilter.trim().toLowerCase()) &&
     (finalStatusFilter === "All statuses" || row.finalStatus === finalStatusFilter) &&
     (!archivedFrom || row.archivedDate >= archivedFrom) &&
@@ -3532,6 +3815,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
   };
   const clearCurrentFilters = () => {
     setExerciseCodeFilter("");
+    setToolkitFilter("All toolkits");
     if (activeTab === "In Progress") {
       setCreatedFrom(""); setCreatedTo(""); setOfficialScenarioFilter("All scenarios");
     } else if (activeTab === "Under Review") {
@@ -3543,16 +3827,18 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
     setAdvancedOpen(null);
   };
   const currentResultCount = currentFilteredRows.length;
-  const hasCurrentFilters = Boolean(exerciseCodeFilter || advancedCount || (activeTab === "Under Review" && reviewStageFilter !== "All stages") || (activeTab === "Archived" && finalStatusFilter !== "All statuses"));
-
-  if (!toolkitReady) {
-    return (
-      <>
-        <PageHead />
-        <ToolkitRequiredState />
-      </>
-    );
-  }
+  const hasCurrentFilters = Boolean(exerciseCodeFilter || toolkitFilter !== "All toolkits" || advancedCount || (activeTab === "Under Review" && reviewStageFilter !== "All stages") || (activeTab === "Archived" && finalStatusFilter !== "All statuses"));
+  const toolkitFilterField = (
+    <F label="Toolkit">
+      <select
+        value={toolkitFilter}
+        onChange={(e) => { setToolkitFilter(e.target.value); setPage(1); }}
+        style={{ ...controlStyle, width: 240 }}
+      >
+        {toolkitOptions.map((option) => <option key={option}>{option}</option>)}
+      </select>
+    </F>
+  );
 
   return (
     <>
@@ -3590,6 +3876,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
               <F label="Exercise Code">
                 <input value={exerciseCodeFilter} onChange={(e) => { setExerciseCodeFilter(e.target.value); setPage(1); }} placeholder="Search exercise code" style={{ ...controlStyle, width: 220 }} />
               </F>
+              {toolkitFilterField}
               <Btn onClick={toggleAdvanced} style={{ height: 36, minHeight: 36 }}><Filter size={14} />More Filters{advancedCount ? ` (${advancedCount})` : ""}</Btn>
             </div>
             {advancedOpen === "In Progress" && <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap", padding: 12, marginBottom: 12, border: `1px solid ${line}`, borderRadius: 7, background: bg }}>
@@ -3616,7 +3903,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
                         <Td>{row.createdDate}</Td>
                         <Td>
                           <div style={{ display: "flex", gap: 6 }}>
-                            <Btn onClick={() => onOpenInProgress(row.code)}>Open</Btn>
+                            <Btn onClick={() => onOpenInProgress(row.code, row.toolkit)}>Open</Btn>
                           </div>
                         </Td>
                       </tr>
@@ -3644,6 +3931,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
               <F label="Exercise Code">
                 <input value={exerciseCodeFilter} onChange={(e) => { setExerciseCodeFilter(e.target.value); setPage(1); }} placeholder="Search exercise code" style={{ ...controlStyle, width: 220 }} />
               </F>
+              {toolkitFilterField}
               <F label="Review Stage">
                 <select value={reviewStageFilter} onChange={(e) => { setReviewStageFilter(e.target.value); setPage(1); }} style={{ ...controlStyle, width: 260 }}>
                   {["All stages", "Manager Review", "Center Delivery Head Review", "Local Transformation Head Review"].map((option) => <option key={option}>{option}</option>)}
@@ -3705,6 +3993,7 @@ function SupExerciseList({ onNav, toolkit, deletedExerciseCodes, onCreateExercis
               <F label="Exercise Code">
                 <input value={exerciseCodeFilter} onChange={(e) => { setExerciseCodeFilter(e.target.value); setPage(1); }} placeholder="Search exercise code" style={{ ...controlStyle, width: 220 }} />
               </F>
+              {toolkitFilterField}
               <F label="Final Status">
                 <select value={finalStatusFilter} onChange={(e) => { setFinalStatusFilter(e.target.value); setPage(1); }} style={{ ...controlStyle, width: 170 }}>
                   {["All statuses", "Approved", "Rejected"].map((option) => <option key={option}>{option}</option>)}
@@ -4293,18 +4582,13 @@ function ReadOnlyScenarioDetails({
             <tr><Td style={{ color: muted, width: "24%" }}>Toolkit</Td><Td><span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 600 }}>{toolkit || scenario.toolkit}<button onClick={() => setToolkitInfoOpen(true)} title="Toolkit info" style={{ display:"inline-flex", border:"none", background:"transparent", color:teal, cursor:"pointer", padding:2 }}><Info size={14}/></button></span></Td></tr>
             <tr><Td style={{ color: muted }}>Exercise No</Td><Td>{exerciseNo}</Td></tr>
             <tr><Td style={{ color: muted }}>Scenario No.</Td><Td>{scenario.id}</Td></tr>
-            <tr><Td style={{ color: muted }}>Sizing Month</Td><Td>Jul 2026</Td></tr>
-            <tr><Td style={{ color: muted }}>Month train</Td><Td>{deriveSizingWindows("2026-07").monthTrain}</Td></tr>
-            <tr><Td style={{ color: muted }}>Month forecast</Td><Td>{deriveSizingWindows("2026-07").monthForecast}</Td></tr>
-            <tr><Td style={{ color: muted }}>Daily train</Td><Td>{deriveSizingWindows("2026-07").dailyTrain}</Td></tr>
-            <tr><Td style={{ color: muted }}>Daily forecast</Td><Td>{deriveSizingWindows("2026-07").dailyForecast}</Td></tr>
-            <tr><Td style={{ color: muted }}>Slot Period</Td><Td>{deriveSlotPeriodLabel("2026-07-01", 4)}</Td></tr>
-            <tr><Td style={{ color: muted }}>TMS period</Td><Td>01 Jan 2026 to 30 Jun 2026</Td></tr>
           </tbody>
         </table>
+        <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 7, background: bg, border: `1px solid ${line}`, fontSize: 12, color: muted, lineHeight: 1.45 }}>
+          Periods and Associated Data are maintained on the Exercise. This view shows scenario assumptions and simulation only.
+        </div>
       </Panel>
       <ToolkitInfoDialog open={toolkitInfoOpen} onOpenChange={setToolkitInfoOpen} toolkit={toolkit || scenario.toolkit} zIndex={embed ? 320 : 200} />
-      <ReadOnlyScenarioAssociatedData zIndex={embed ? 320 : 300} scenarioId={scenarioId} toolkit={toolkit || scenario.toolkit} />
       <div style={{ display:"grid", gridTemplateColumns:"minmax(0,3fr) minmax(240px,1fr)", gap:14, marginTop:14, alignItems:"start" }}>
         <Panel style={{ marginBottom:0, minWidth:0 }}>
           <PanelH3>Forecast &amp; Simulation</PanelH3>
@@ -4347,6 +4631,7 @@ function SupExerciseInfo({
   onNav,
   toolkit,
   exerciseNo,
+  createParams,
   submitted,
   onSubmitted,
   onDeleteExercise,
@@ -4357,6 +4642,7 @@ function SupExerciseInfo({
   onNav?: (s: SupScreen) => void;
   toolkit: string;
   exerciseNo: string;
+  createParams?: ExerciseCreateParams;
   submitted?: boolean;
   onSubmitted?: () => void;
   onDeleteExercise?: () => void;
@@ -4364,6 +4650,10 @@ function SupExerciseInfo({
   onOpenSubmission?: () => void;
   variant?: "default" | "snapshot";
 }) {
+  const params = createParams ?? { ...DEFAULT_EXERCISE_CREATE_PARAMS, toolkit: toolkit || DEFAULT_EXERCISE_CREATE_PARAMS.toolkit };
+  const slotPeriodLabel = deriveSlotPeriodLabel(params.slotStartDate, Number(params.slotWeeks) || 1);
+  const tmsPeriodLabel = `${formatDateLabel(params.tmsFrom)} – ${formatDateLabel(params.tmsTo)}`;
+  const sizingMonthLabel = formatYearMonthLabel(params.sizingMonth);
   const isSnapshot = variant === "snapshot";
   const isLocked = Boolean(submitted) || isSnapshot;
   const [toolkitInfoOpen, setToolkitInfoOpen] = useState(false);
@@ -4394,11 +4684,6 @@ function SupExerciseInfo({
       check: "Daily total vs monthly total",
       result: "Passed",
       severity: "passed",
-    },
-    {
-      check: "Per-slot total vs daily total",
-      result: "Review — minor variance on 2 slots",
-      severity: "warning",
     },
   ];
   const hasSevereValidationFailure = submitValidationChecks.some((item) => item.severity === "severe");
@@ -4473,6 +4758,9 @@ function SupExerciseInfo({
             </tr>
             <tr><Td style={{ color: muted }}>Exercise No</Td><Td>{exerciseNo}</Td></tr>
             <tr><Td style={{ color: muted }}>Created</Td><Td>22 Jul 2026</Td></tr>
+            <tr><Td style={{ color: muted }}>Sizing Month</Td><Td>{sizingMonthLabel}</Td></tr>
+            <tr><Td style={{ color: muted }}>Slot Period</Td><Td>{slotPeriodLabel}</Td></tr>
+            <tr><Td style={{ color: muted }}>TMS period</Td><Td>{tmsPeriodLabel}</Td></tr>
             {isSnapshot && (
               <tr>
                 <Td style={{ color: muted }}>Snapshot</Td>
@@ -4481,12 +4769,21 @@ function SupExerciseInfo({
             )}
           </tbody>
         </table>
+        {!isSnapshot && (
+          <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 7, background: teal2, color: ink, fontSize: 12, lineHeight: 1.45 }}>
+            Associated Data initialized from the latest Approved archive
+            {archiveSeedForToolkit(params.toolkit) ? <> (<span style={{ fontWeight: 600 }}>{archiveSeedForToolkit(params.toolkit)}</span>)</> : null}
+            . Edit below — all scenarios in this exercise share this baseline.
+          </div>
+        )}
       </Panel>
 
       <ToolkitInfoDialog open={toolkitInfoOpen} onOpenChange={setToolkitInfoOpen} toolkit={toolkit} zIndex={isSnapshot ? 320 : 200} />
 
+      <ExerciseAssociatedDataPanel toolkit={params.toolkit || toolkit} readOnly={isLocked} />
+
       {/* Scenario Matrix */}
-      <Panel>
+      <Panel style={{ marginTop: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Scenario Matrix</h3>
           {!isLocked && (
@@ -5073,6 +5370,132 @@ function ScenarioTMSTabContent({
   );
 }
 
+function ExerciseAssociatedDataPanel({ toolkit, readOnly = false }: { toolkit: string; readOnly?: boolean }) {
+  const [associatedTab, setAssociatedTab] = useState<AssociatedDataTab>("team");
+  const [associatedEditor, setAssociatedEditor] = useState<AssociatedDataEditor | null>(null);
+  const [medianSource, setMedianSource] = useState<MedianSourceMode>("system");
+  const [manualMedian, setManualMedian] = useState("155");
+  const [medianReason, setMedianReason] = useState("");
+  const [supportFiles, setSupportFiles] = useState<SupportFileItem[]>([]);
+  const associatedTabs: { id: AssociatedDataTab; label: string }[] = [
+    { id: "team", label: "Team Setup" },
+    { id: "tms", label: "TMS" },
+    { id: "support", label: "Production Support" },
+    { id: "calendar", label: "Calendar" },
+    { id: "volume", label: "Volume Input" },
+  ];
+  const tabStyle = (active: boolean): React.CSSProperties => ({
+    border: "none", background: "none", cursor: "pointer", fontFamily: "inherit",
+    fontSize: 13, fontWeight: active ? 700 : 400,
+    color: active ? teal : muted,
+    padding: "10px 18px",
+    borderBottom: active ? `2px solid ${teal}` : "2px solid transparent",
+    marginBottom: -1,
+  });
+  const supportRows = supportData[toolkit] ?? [];
+  const supportFTE = supportRows.length
+    ? supportRows.reduce((sum, row) => sum + (parseFloat(row[7]) || 0), 0).toFixed(2)
+    : "—";
+
+  return (
+    <>
+      <Panel style={{ marginBottom: 0 }}>
+        <PanelH3>Associated Data</PanelH3>
+        <p style={{ margin: "0 0 12px", fontSize: 12, color: muted }}>
+          Shared by all scenarios in this exercise. Seeded from the last Approved archive for this Toolkit.
+        </p>
+        <div style={{ display: "flex", borderBottom: `1px solid ${line}`, margin: "0 -16px", padding: "0 16px", overflowX: "auto" }}>
+          {associatedTabs.map((tab) => (
+            <button key={tab.id} style={tabStyle(associatedTab === tab.id)} onClick={() => setAssociatedTab(tab.id)}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div style={{ paddingTop: 16 }}>
+          {associatedTab === "team" && (
+            <>
+              {!readOnly && (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                  <Btn onClick={() => setAssociatedEditor("team")}>Edit</Btn>
+                </div>
+              )}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead><tr><Th>Baseline Output</Th><Th>Value</Th><Th>Source</Th></tr></thead>
+                <tbody>
+                  {[
+                    ["Daily capacity / agent", "182", "Calculated from baseline inputs"],
+                    ["Working days", "248", "Calendar and holiday adjusted"],
+                  ].map((row) => <tr key={row[0]}>{row.map((cell) => <Td key={cell}>{cell}</Td>)}</tr>)}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {associatedTab === "tms" && (
+            <ScenarioTMSTabContent
+              source={medianSource}
+              onSourceChange={setMedianSource}
+              manualMedian={manualMedian}
+              onManualMedianChange={setManualMedian}
+              reason={medianReason}
+              onReasonChange={setMedianReason}
+              supportFiles={supportFiles}
+              onFilesChange={setSupportFiles}
+              toolkit={toolkit}
+              onEdit={readOnly ? undefined : () => setAssociatedEditor("tms")}
+              radioName="exercise-median-source"
+              readOnly={readOnly}
+            />
+          )}
+
+          {associatedTab === "support" && (
+            <>
+              {!readOnly && (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                  <Btn onClick={() => setAssociatedEditor("support")}>Edit</Btn>
+                </div>
+              )}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead><tr><Th>Summary</Th><Th>Value</Th><Th>Source</Th></tr></thead>
+                <tbody>
+                  <tr><Td>Total support FTE</Td><Td>{supportFTE}</Td><Td>Summed from registry</Td></tr>
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {associatedTab === "calendar" && (
+            <ScenarioAssociatedCalendarSummary onEdit={readOnly ? undefined : () => setAssociatedEditor("calendar")} />
+          )}
+
+          {associatedTab === "volume" && (
+            <>
+              {!readOnly && (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                  <Btn onClick={() => setAssociatedEditor("volume")}>Edit</Btn>
+                </div>
+              )}
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead><tr><Th>Time Granularity</Th><Th>Period</Th><Th>Volume</Th></tr></thead>
+                <tbody>
+                  {[
+                    ["Month", "Jul–Oct 2026", "221,300"],
+                    ["Daily", "09–12 Mar 2026", "32,185"],
+                    ["Slot", "09 Mar 2026, 09:00–11:00", "4,373"],
+                  ].map((row) => (
+                    <tr key={row[0]}>{row.map((cell) => <Td key={cell}>{cell}</Td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </div>
+      </Panel>
+      {!readOnly && <AssociatedDataEditorDialog editor={associatedEditor} toolkit={toolkit} onClose={() => setAssociatedEditor(null)} />}
+    </>
+  );
+}
+
 function AssociatedDataEditorDialog({ editor, toolkit, onClose }: {
   editor: AssociatedDataEditor | null;
   toolkit: string;
@@ -5101,7 +5524,7 @@ function AssociatedDataEditorDialog({ editor, toolkit, onClose }: {
             <div>
               <Dialog.Title style={{ margin: "0 0 3px", fontSize: 17, fontWeight: 700, color: ink }}>{title}</Dialog.Title>
               <Dialog.Description style={{ margin: 0, fontSize: 12, color: muted }}>
-                {editor === "volume" ? "View and maintain the associated volume input data." : "Edit the associated scenario data, then save your changes."}
+                {editor === "volume" ? "View and maintain the associated volume input data." : "Edit the exercise Associated Data, then save your changes."}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild><button style={{ border: "none", background: "none", fontSize: 22, cursor: "pointer", color: muted, lineHeight: 1 }}>×</button></Dialog.Close>
@@ -5294,35 +5717,28 @@ function ScenarioSlotDerivedHint({ startDate, weeks }: { startDate: string; week
   );
 }
 
-function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; toolkit: string }) {
+function SupScenarioForm({
+  onNav,
+  toolkit,
+  createParams,
+  exerciseNo = "RST-Q3-CHN-001",
+}: {
+  onNav: (s: SupScreen) => void;
+  toolkit: string;
+  createParams?: ExerciseCreateParams;
+  exerciseNo?: string;
+}) {
   const scenarioNo = "S6";
-  const exerciseNo = "RST-Q3-CHN-001";
+  const params = createParams ?? { ...DEFAULT_EXERCISE_CREATE_PARAMS, toolkit: toolkit || DEFAULT_EXERCISE_CREATE_PARAMS.toolkit };
   const meta = toolkitMeta[toolkit] ?? null;
   const [simTab, setSimTab] = useState<"sizing" | "slot">("sizing");
   const [officialOpen, setOfficialOpen] = useState(false);
-  const [associatedTab, setAssociatedTab] = useState<AssociatedDataTab>("team");
-  const [associatedEditor, setAssociatedEditor] = useState<AssociatedDataEditor | null>(null);
   const [toolkitInfoOpen, setToolkitInfoOpen] = useState(false);
   const [sizingCompleted, setSizingCompleted] = useState(false);
   const [slotCompleted, setSlotCompleted] = useState(false);
   const [shiftCount, setShiftCount] = useState(3);
-  const [medianSource, setMedianSource] = useState<MedianSourceMode>("system");
-  const [manualMedian, setManualMedian] = useState("155");
-  const [medianReason, setMedianReason] = useState("");
-  const [supportFiles, setSupportFiles] = useState<SupportFileItem[]>([]);
-  const [sizingMonth, setSizingMonth] = useState("2026-07");
-  const [slotStartDate, setSlotStartDate] = useState("2026-07-01");
-  const [slotWeeks, setSlotWeeks] = useState("4");
-  const periodInputStyle: React.CSSProperties = {
-    flex: 1,
-    border: `1px solid ${line}`,
-    borderRadius: 5,
-    padding: "5px 8px",
-    fontSize: 13,
-    fontFamily: "inherit",
-  };
-  const sizingWindows = deriveSizingWindows(sizingMonth);
-  const slotPeriodLabel = deriveSlotPeriodLabel(slotStartDate, Number(slotWeeks) || 1);
+  const sizingWindows = deriveSizingWindows(params.sizingMonth);
+  const slotPeriodLabel = deriveSlotPeriodLabel(params.slotStartDate, Number(params.slotWeeks) || 1);
 
   // Shift Inputs: editable cell state
   const [shiftVals, setShiftVals] = useState<Record<string, string>>({
@@ -5368,44 +5784,13 @@ function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; to
     setShiftCount((count) => count - 1);
     setSlotCompleted(false);
   };
-  const associatedTabs: { id: AssociatedDataTab; label: string }[] = [
-    { id: "team", label: "Team Setup" },
-    { id: "tms", label: "TMS" },
-    { id: "support", label: "Production Support" },
-    { id: "calendar", label: "Calendar" },
-    { id: "volume", label: "Volume Input" },
-  ];
-  const scenarioSupportRows = supportData[toolkit] ?? [];
-  const scenarioSupportFTE = scenarioSupportRows.length
-    ? scenarioSupportRows.reduce((sum, row) => sum + (parseFloat(row[7]) || 0), 0).toFixed(2)
-    : "—";
-
   return (
     <>
       <PageHead
         left={<Btn variant="link" onClick={() => onNav("exercise-info")}>← Back to Exercise</Btn>}
-        right={
-          <Btn variant="primary" onClick={() => {
-            if (medianSource === "manual") {
-              if (!manualMedian.trim() || Number(manualMedian) <= 0) {
-                toast.warning("Please enter a valid Manual median (seconds).");
-                return;
-              }
-              if (!medianReason.trim()) {
-                toast.warning("Please enter a Reason for override.");
-                return;
-              }
-              if (!supportFiles.some((f) => f.status === "done")) {
-                toast.warning("Please upload at least one Support file.");
-                return;
-              }
-            }
-            toast.success("Scenario saved (prototype).");
-          }}>Save Scenario</Btn>
-        }
+        right={<Btn variant="primary" onClick={() => toast.success("Scenario saved (prototype).")}>Save Scenario</Btn>}
       />
 
-      {/* Scenario basic information */}
       <Panel style={{ marginBottom: 14 }}>
         <PanelH3>Scenario Info</PanelH3>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -5429,148 +5814,15 @@ function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; to
               <Td style={{ color: muted }}>Scenario No.</Td>
               <Td style={{ color: ink }}>{scenarioNo}</Td>
             </tr>
-            <tr>
-              <Td style={{ color: muted, verticalAlign: "top", paddingTop: 12 }}>Sizing Month</Td>
-              <Td style={{ paddingTop: 8, paddingBottom: 8 }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <input
-                    type="month"
-                    value={sizingMonth}
-                    onChange={(e) => setSizingMonth(e.target.value)}
-                    style={{ ...periodInputStyle, maxWidth: 200 }}
-                  />
-                  <span style={{ fontSize: 12, color: muted }}>Month Selected</span>
-                </div>
-                <ScenarioSizingDerivedHint sizingMonth={sizingMonth} />
-              </Td>
-            </tr>
-            <tr>
-              <Td style={{ color: muted, verticalAlign: "top", paddingTop: 12 }}>Slot Period</Td>
-              <Td style={{ paddingTop: 8, paddingBottom: 8 }}>
-                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: muted }}>
-                    Start date
-                    <input
-                      type="date"
-                      value={slotStartDate}
-                      onChange={(e) => setSlotStartDate(e.target.value)}
-                      style={{ ...periodInputStyle, maxWidth: 180 }}
-                    />
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: muted }}>
-                    Weeks
-                    <select
-                      value={slotWeeks}
-                      onChange={(e) => setSlotWeeks(e.target.value)}
-                      style={{ ...periodInputStyle, maxWidth: 100, flex: "none" }}
-                    >
-                      {SLOT_WEEK_OPTIONS.map((w) => (
-                        <option key={w} value={w}>{w}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <ScenarioSlotDerivedHint startDate={slotStartDate} weeks={Number(slotWeeks) || 1} />
-              </Td>
-            </tr>
-            <tr>
-              <Td style={{ color: muted }}>TMS period</Td>
-              <Td>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <input type="date" defaultValue="2026-01-01" style={periodInputStyle} />
-                  <span style={{ color: muted, fontSize: 13, flexShrink: 0 }}>to</span>
-                  <input type="date" defaultValue="2026-06-30" style={periodInputStyle} />
-                </div>
-              </Td>
-            </tr>
           </tbody>
         </table>
+        <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 7, background: bg, border: `1px solid ${line}`, fontSize: 12, color: muted, lineHeight: 1.45 }}>
+          Sizing Month, Slot Period, TMS period, and Associated Data are maintained on the Exercise
+          ({formatYearMonthLabel(params.sizingMonth)} · {slotPeriodLabel}). This scenario only adjusts assumptions and runs simulation.
+        </div>
       </Panel>
 
       <ToolkitInfoDialog open={toolkitInfoOpen} onOpenChange={setToolkitInfoOpen} toolkit={toolkit} />
-
-      <Panel style={{ marginBottom: 14 }}>
-        <PanelH3>Associated Data</PanelH3>
-        <div style={{ display: "flex", borderBottom: `1px solid ${line}`, margin: "0 -16px", padding: "0 16px", overflowX: "auto" }}>
-          {associatedTabs.map((tab) => (
-            <button key={tab.id} style={tabStyle(associatedTab === tab.id)} onClick={() => setAssociatedTab(tab.id)}>
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div style={{ paddingTop: 16 }}>
-          {associatedTab === "team" && (
-            <>
-              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                <Btn onClick={() => setAssociatedEditor("team")}>Edit</Btn>
-              </div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead><tr><Th>Baseline Output</Th><Th>Value</Th><Th>Source</Th></tr></thead>
-                <tbody>
-                  {[
-                    ["Daily capacity / agent", "182", "Calculated from baseline inputs"],
-                    ["Working days", "248", "Calendar and holiday adjusted"],
-                  ].map((row) => <tr key={row[0]}>{row.map((cell) => <Td key={cell}>{cell}</Td>)}</tr>)}
-                </tbody>
-              </table>
-            </>
-          )}
-
-          {associatedTab === "tms" && (
-            <ScenarioTMSTabContent
-              source={medianSource}
-              onSourceChange={setMedianSource}
-              manualMedian={manualMedian}
-              onManualMedianChange={setManualMedian}
-              reason={medianReason}
-              onReasonChange={setMedianReason}
-              supportFiles={supportFiles}
-              onFilesChange={setSupportFiles}
-              toolkit={toolkit}
-              onEdit={() => setAssociatedEditor("tms")}
-              radioName="scenario-edit-median-source"
-            />
-          )}
-
-          {associatedTab === "support" && (
-            <>
-              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                <Btn onClick={() => setAssociatedEditor("support")}>Edit</Btn>
-              </div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead><tr><Th>Summary</Th><Th>Value</Th><Th>Source</Th></tr></thead>
-                <tbody>
-                  <tr><Td>Total support FTE</Td><Td>{scenarioSupportFTE}</Td><Td>Summed from registry</Td></tr>
-                </tbody>
-              </table>
-            </>
-          )}
-
-          {associatedTab === "calendar" && (
-            <ScenarioAssociatedCalendarSummary onEdit={() => setAssociatedEditor("calendar")} />
-          )}
-
-          {associatedTab === "volume" && (
-            <>
-              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                <Btn onClick={() => setAssociatedEditor("volume")}>Edit</Btn>
-              </div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead><tr><Th>Time Granularity</Th><Th>Period</Th><Th>Volume</Th></tr></thead>
-                <tbody>
-                  {[
-                    ["Month", "Jul–Oct 2026", "221,300"],
-                    ["Daily", "09–12 Mar 2026", "32,185"],
-                    ["Slot", "09 Mar 2026, 09:00–11:00", "4,373"],
-                  ].map((row) => (
-                    <tr key={row[0]}>{row.map((cell) => <Td key={cell}>{cell}</Td>)}</tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </div>
-      </Panel>
 
       {/* Tabbed Simulation Panel */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(240px, 1fr)", gap: 14, alignItems: "start" }}>
@@ -5733,24 +5985,28 @@ function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; to
       </Panel>
       <Panel style={{ marginBottom: 0 }}>
         <PanelH3>Results</PanelH3>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <thead><tr><Th>Result</Th><Th>Value</Th></tr></thead>
-          <tbody>
-            <tr><Td>Actual size</Td><Td>10.0</Td></tr>
-            <tr><Td>SLA Turntime</Td><Td>8 business hours</Td></tr>
-            <tr><Td>SLA Target %</Td><Td>90%</Td></tr>
-            <tr><Td>Shift Setup</Td><Td>1 shift</Td></tr>
-            <tr><Td>Median Cycle Time</Td><Td>{medianSource === "manual" ? `${manualMedian.trim() || "—"}s` : "142s"}</Td></tr>
-            <tr><Td>Median source</Td><Td>{medianSource === "manual" ? "Manual" : "System-calculated"}</Td></tr>
-            <tr><Td>Production support</Td><Td>1.3</Td></tr>
-            <tr><Td>Right size HC</Td><Td>8.6</Td></tr>
-            <tr><Td>Capacity Creation</Td><Td><span style={{ color: good, fontWeight: 700 }}>+0.1</span></Td></tr>
-          </tbody>
-        </table>
+        {sizingCompleted ? (
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <thead><tr><Th>Result</Th><Th>Value</Th></tr></thead>
+            <tbody>
+              <tr><Td>Actual size</Td><Td>10.0</Td></tr>
+              <tr><Td>SLA Turntime</Td><Td>8 business hours</Td></tr>
+              <tr><Td>SLA Target %</Td><Td>90%</Td></tr>
+              <tr><Td>Shift Setup</Td><Td>1 shift</Td></tr>
+              <tr><Td>Median Cycle Time</Td><Td>142s</Td></tr>
+              <tr><Td>Median source</Td><Td>From Exercise Associated Data</Td></tr>
+              <tr><Td>Production support</Td><Td>1.3</Td></tr>
+              <tr><Td>Right size HC</Td><Td>8.6</Td></tr>
+              <tr><Td>Capacity Creation</Td><Td><span style={{ color: good, fontWeight: 700 }}>+0.1</span></Td></tr>
+            </tbody>
+          </table>
+        ) : (
+          <div style={{ padding: "28px 12px", textAlign: "center", color: muted, fontSize: 13 }}>
+            Run Sizing Simulation to populate results.
+          </div>
+        )}
       </Panel>
       </div>
-
-      <AssociatedDataEditorDialog editor={associatedEditor} toolkit={toolkit} onClose={() => setAssociatedEditor(null)} />
 
       {/* Save Official Scenario confirmation dialog */}
       <Dialog.Root open={officialOpen} onOpenChange={setOfficialOpen}>
@@ -5773,10 +6029,10 @@ function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; to
                     ["Exercise",                 exerciseNo],
                     ["PL3",                      meta?.pl3 ?? "—"],
                     ["Toolkit name",             toolkit || "—"],
-                    ["Sizing Month",             formatYearMonthLabel(sizingMonth)],
+                    ["Sizing Month (Exercise)",  formatYearMonthLabel(params.sizingMonth)],
                     ["Month train",              sizingWindows.monthTrain],
                     ["Month forecast",           sizingWindows.monthForecast],
-                    ["Slot Period",              slotPeriodLabel],
+                    ["Slot Period (Exercise)",   slotPeriodLabel],
                     ["Right Sizing HC",          "8.6"],
                     ["Production Support",       "1.3"],
                     ["Capacity Creation",        "+0.1"],
@@ -5801,12 +6057,28 @@ function SupScenarioForm({ onNav, toolkit }: { onNav: (s: SupScreen) => void; to
   );
 }
 
-function SupConfig({ onNav }: { onNav: (s: SupScreen) => void }) {
+function SupConfig({
+  onNav,
+  onAddToolkit,
+  onEditToolkit,
+  onCreateExercise,
+}: {
+  onNav: (s: SupScreen) => void;
+  onAddToolkit: () => void;
+  onEditToolkit: (toolkitName: string) => void;
+  onCreateExercise: (toolkitName: string) => void;
+}) {
   return (
     <>
-      <PageHead right={<Btn variant="primary" onClick={() => onNav("toolkit-form")}>Add Toolkit</Btn>} />
+      <PageHead
+        right={
+          <div style={{ display: "flex", gap: 8 }}>
+            <Btn variant="primary" onClick={onAddToolkit}>Add Toolkit</Btn>
+          </div>
+        }
+      />
       <Panel>
-        <PanelH3>Toolkit To Process Mapping</PanelH3>
+        <PanelH3>Manage All Toolkits</PanelH3>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr>
@@ -5825,7 +6097,12 @@ function SupConfig({ onNav }: { onNav: (s: SupScreen) => void }) {
                 <Td>{m.pl2}</Td>
                 <Td>{m.pl3}</Td>
                 <Td>{m.subtasks.length ? m.subtasks.join("; ") : "—"}</Td>
-                <Td><Btn onClick={() => onNav("toolkit-form")}>Edit</Btn></Td>
+                <Td>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <Btn variant="primary" onClick={() => onCreateExercise(name)}>Create Exercise</Btn>
+                    <Btn onClick={() => onEditToolkit(name)}>Edit</Btn>
+                  </div>
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -5847,14 +6124,24 @@ const kpiByCountry: Record<string, KPILine[]> = {
   "North Asia":     kpiPool.filter((k) => k.kpiLine === "NORTH ASIA"),
 };
 
-function SupToolkitForm({ onNav }: { onNav: (s: SupScreen) => void }) {
-  const [pl1, setPl1] = useState("Record to Report");
-  const [pl2, setPl2] = useState("Bank Reconciliation");
-  const [subtasks, setSubtasks] = useState<Subtask[]>([
-    { id: 1, name: "Manual match" },
-    { id: 2, name: "RFI follow-up" },
-    { id: 3, name: "Posting check" },
-  ]);
+function SupToolkitForm({
+  onNav,
+  mode = "add",
+  toolkitName = "",
+}: {
+  onNav: (s: SupScreen) => void;
+  mode?: "add" | "edit";
+  toolkitName?: string;
+}) {
+  const isEdit = mode === "edit";
+  const meta = toolkitName ? toolkitMeta[toolkitName] : null;
+  const [name, setName] = useState(isEdit ? toolkitName : "");
+  const [pl1, setPl1] = useState(meta?.pl1 ?? "Record to Report");
+  const [pl2, setPl2] = useState(meta?.pl2 ?? "Bank Reconciliation");
+  const [subtasks, setSubtasks] = useState<Subtask[]>(() =>
+    (meta?.subtasks?.length ? meta.subtasks : ["Manual match", "RFI follow-up", "Posting check"])
+      .map((item, index) => ({ id: index + 1, name: item }))
+  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editVal, setEditVal] = useState("");
   const [adding, setAdding] = useState(false);
@@ -5864,6 +6151,7 @@ function SupToolkitForm({ onNav }: { onNav: (s: SupScreen) => void }) {
   const [kpiOpen, setKpiOpen] = useState(false);
   const [selectedKPIs, setSelectedKPIs] = useState<KPILine[]>([]);
   const [dialogChecked, setDialogChecked] = useState<Set<string>>(new Set());
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const availableKPIs = selectedCountries.flatMap((c) => kpiByCountry[c] ?? []);
   const toggleDialog = (id: string) =>
@@ -5923,18 +6211,37 @@ function SupToolkitForm({ onNav }: { onNav: (s: SupScreen) => void }) {
   return (
     <>
       <PageHead right={
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {isEdit && <Btn variant="danger" onClick={() => setDeleteOpen(true)}>Delete Toolkit</Btn>}
           <Btn onClick={() => onNav("config")}>Cancel</Btn>
-          <Btn variant="primary">Save Toolkit</Btn>
+          <Btn variant="primary" onClick={() => {
+            toast.success(isEdit ? `${name || toolkitName} saved.` : "Toolkit created.");
+            onNav("config");
+          }}>Save Toolkit</Btn>
         </div>
       } />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <Panel>
           <PanelH3>Process Mapping</PanelH3>
           <FieldGrid>
-            <F label="Toolkit name"><input placeholder="e.g. Bank Rec Manual Check" style={processControlStyle} /></F>
-            <F label="GBS Center"><select style={processControlStyle}>{["GBS China", "GBS India", "GBS Philippines", "GBS Americas", "GBS Lebanon", "GBS Estonia", "GBS Portugal"].map((option) => <option key={option}>{option}</option>)}</select></F>
-            <F label="Domain"><select style={processControlStyle}>{["Finance", "HR", "Procurement", "Customer Care"].map((option) => <option key={option}>{option}</option>)}</select></F>
+            <F label="Toolkit name">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Bank Rec Manual Check"
+                style={processControlStyle}
+              />
+            </F>
+            <F label="GBS Center">
+              <select defaultValue={meta?.gbsCenter ?? "GBS China"} style={processControlStyle}>
+                {["GBS China", "GBS India", "GBS Philippines", "GBS Americas", "GBS Lebanon", "GBS Estonia", "GBS Portugal"].map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </F>
+            <F label="Domain">
+              <select defaultValue={meta?.domain ?? "Finance"} style={processControlStyle}>
+                {["Finance", "HR", "Procurement", "Customer Care"].map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </F>
             <F label="Process Level 1">
               <select value={pl1} onChange={(e) => { setPl1(e.target.value); setPl2(""); }} style={{ ...processControlStyle, cursor: "pointer" }}>
                 {pl1Options.map((o) => <option key={o}>{o}</option>)}
@@ -6106,6 +6413,37 @@ function SupToolkitForm({ onNav }: { onNav: (s: SupScreen) => void }) {
             <div style={{ padding: "16px 24px", borderTop: `1px solid ${line}`, display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
               <Btn variant="primary" onClick={confirmKPISelection}>Confirm Selection</Btn>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 200 }} />
+          <Dialog.Content style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "#fff", borderRadius: 10, boxShadow: "0 8px 40px rgba(0,0,0,.18)", width: 470, maxWidth: "90vw", zIndex: 201, overflow: "hidden" }}>
+            <div style={{ padding: "20px 24px 16px", borderBottom: `1px solid ${line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <Dialog.Title style={{ margin: 0, fontSize: 16, fontWeight: 700, color: ink }}>Delete Toolkit</Dialog.Title>
+              <Dialog.Description style={{ display: "none" }}>Confirm permanent deletion of this toolkit.</Dialog.Description>
+              <Dialog.Close asChild><button style={{ border: "none", background: "none", fontSize: 20, cursor: "pointer", color: muted, lineHeight: 1 }}>×</button></Dialog.Close>
+            </div>
+            <div style={{ padding: "18px 24px 24px" }}>
+              <p style={{ margin: "0 0 14px", color: bad, fontSize: 13, fontWeight: 600 }}>
+                This action cannot be undone. Exercises and scenarios linked to this toolkit will no longer be available in the workspace.
+              </p>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 18 }}>
+                <tbody>
+                  <tr><Td style={{ color: muted, width: "42%" }}>Toolkit</Td><Td style={{ fontWeight: 600 }}>{name || toolkitName}</Td></tr>
+                </tbody>
+              </table>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
+                <Btn variant="danger" onClick={() => {
+                  setDeleteOpen(false);
+                  toast.success(`${name || toolkitName} deleted.`);
+                  onNav("config");
+                }}>Delete Toolkit</Btn>
+              </div>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -7875,19 +8213,63 @@ function SupScenarios() {
 // ─── App Root ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [role, setRole] = useState<Role | null>(() => {
-    const r = readPrototypeQuery().get("role");
-    return r === "agent" || r === "supervisor" || r === "approver" || r === "ho" ? r : null;
-  });
+  const boot = useMemo(() => resolveBootstrapNav(), []);
+  const bootRole = useMemo(() => parseNavPath(boot.path)?.role ?? "supervisor", [boot.path]);
+  const seenRoles = useRef<Set<Role>>(new Set());
+  const [activePath, setActivePath] = useState(boot.path);
+  const [pageMeta, setPageMeta] = useState({ title: "RST Exercises", subtitle: "Create and manage exercises. " });
+  const onMeta = useCallback((meta: { title: string; subtitle: string }) => {
+    setPageMeta(meta);
+  }, []);
+
+  const parsed = parseNavPath(activePath) ?? { role: "supervisor" as Role, itemId: "exercise" };
+  const roleGroup = ROLE_NAV_GROUPS.find((g) => g.role === parsed.role);
+  const initialScreen = (() => {
+    if (!seenRoles.current.has(parsed.role)) {
+      seenRoles.current.add(parsed.role);
+      return parsed.role === bootRole ? boot.initialScreen : parsed.itemId;
+    }
+    return parsed.itemId;
+  })();
+  const highlightPath = navPath(parsed.role, parsed.itemId);
 
   return (
     <>
       <Toaster position="top-center" richColors />
-      {!role && <RoleSelector onSelect={setRole} />}
-      {role === "agent"    && <AgentView    onBack={() => setRole(null)} />}
-      {role === "approver" && <ApproverView onBack={() => setRole(null)} />}
-      {role === "ho"       && <HOView       onBack={() => setRole(null)} />}
-      {role === "supervisor" && <SupervisorView onBack={() => setRole(null)} />}
+      <AppShell
+        sidebarWidth={288}
+        sidebar={
+          <GroupedSidebar
+            groups={ROLE_NAV_GROUPS}
+            activePath={highlightPath}
+            onNav={(path) => setActivePath(path)}
+          />
+        }
+        header={
+          <Header
+            left={
+              <>
+                <h1 style={{ margin: "0 0 3px", fontSize: 20, fontWeight: 700 }}>{pageMeta.title}</h1>
+                <div style={{ color: muted, fontSize: 12 }}>{pageMeta.subtitle}</div>
+              </>
+            }
+            right={<Status v="neutral">{roleGroup?.statusLabel ?? "Prototype"}</Status>}
+          />
+        }
+      >
+        {parsed.role === "agent" && (
+          <AgentView key="agent" navKey={parsed.itemId} initialScreen={initialScreen} onMeta={onMeta} />
+        )}
+        {parsed.role === "supervisor" && (
+          <SupervisorView key="supervisor" navKey={parsed.itemId} initialScreen={initialScreen} onMeta={onMeta} />
+        )}
+        {parsed.role === "approver" && (
+          <ApproverView key="approver" navKey={parsed.itemId} initialScreen={initialScreen} onMeta={onMeta} />
+        )}
+        {parsed.role === "ho" && (
+          <HOView key="ho" navKey={parsed.itemId} initialScreen={initialScreen} onMeta={onMeta} />
+        )}
+      </AppShell>
     </>
   );
 }
