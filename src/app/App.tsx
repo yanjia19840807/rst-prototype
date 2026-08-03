@@ -2932,11 +2932,17 @@ function SupervisorView({
   }));
   const [submissionExerciseNo, setSubmissionExerciseNo] = useState("RST-Q3-CHN-011");
   const [deletedExerciseCodes, setDeletedExerciseCodes] = useState<string[]>([]);
+  const [deletedScenarioIds, setDeletedScenarioIds] = useState<string[]>([]);
+  const [editingScenarioId, setEditingScenarioId] = useState<string | null>(null);
   const [toolkitFormMode, setToolkitFormMode] = useState<"add" | "edit">("add");
   const [editingToolkitName, setEditingToolkitName] = useState("");
   const openSubmission = (exerciseCode: string) => {
     setSubmissionExerciseNo(exerciseCode);
     setScreen("submission-details");
+  };
+  const openScenarioForm = (scenarioId: string | null = null) => {
+    setEditingScenarioId(scenarioId);
+    setScreen("scenario-form");
   };
   const openAddToolkit = () => {
     setToolkitFormMode("add");
@@ -2992,9 +2998,9 @@ function SupervisorView({
   return (
     <>
       {screen === "exercise" && <SupExerciseList onNav={setScreen} deletedExerciseCodes={deletedExerciseCodes} onCreateExercise={() => setCreateExerciseOpen(true)} onOpenInProgress={openInProgressExercise} onOpenSubmission={openSubmission} />}
-      {screen === "exercise-info" && <SupExerciseInfo onNav={setScreen} toolkit={exerciseToolkit} exerciseNo={currentExerciseCode} createParams={exerciseCreateParams} submitted={exerciseSubmitted} onSubmitted={() => setExerciseSubmitted(true)} onDeleteExercise={() => { setDeletedExerciseCodes((current) => [...current, currentExerciseCode]); setScreen("exercise"); }} onOpenScenario={(scenarioId) => { setReadonlyScenarioId(scenarioId); setScreen("scenario-details"); }} onOpenSubmission={() => openSubmission(currentExerciseCode)} />}
+      {screen === "exercise-info" && <SupExerciseInfo onNav={setScreen} toolkit={exerciseToolkit} exerciseNo={currentExerciseCode} createParams={exerciseCreateParams} submitted={exerciseSubmitted} onSubmitted={() => setExerciseSubmitted(true)} onDeleteExercise={() => { setDeletedExerciseCodes((current) => [...current, currentExerciseCode]); setScreen("exercise"); }} onOpenScenario={(scenarioId) => { setReadonlyScenarioId(scenarioId); setScreen("scenario-details"); }} onOpenSubmission={() => openSubmission(currentExerciseCode)} deletedScenarioIds={deletedScenarioIds} onOpenScenarioForm={openScenarioForm} />}
       {screen === "submission-details" && <SubmittedExerciseDetails mode="supervisor" exerciseNo={submissionExerciseNo} onBack={() => setScreen("exercise")} />}
-      {screen === "scenario-form" && <SupScenarioForm onNav={setScreen} toolkit={exerciseToolkit} createParams={exerciseCreateParams} exerciseNo={currentExerciseCode} />}
+      {screen === "scenario-form" && <SupScenarioForm onNav={setScreen} toolkit={exerciseToolkit} createParams={exerciseCreateParams} exerciseNo={currentExerciseCode} scenarioId={editingScenarioId} onDeleteScenario={() => { if (editingScenarioId) setDeletedScenarioIds((current) => [...current, editingScenarioId]); setEditingScenarioId(null); setScreen("exercise-info"); }} />}
       {screen === "scenario-details" && <ReadOnlyScenarioDetails onNav={setScreen} toolkit={exerciseToolkit} scenarioId={readonlyScenarioId} exerciseNo={currentExerciseCode} />}
       {screen === "config" && (
         <SupConfig
@@ -4637,6 +4643,8 @@ function SupExerciseInfo({
   onDeleteExercise,
   onOpenScenario,
   onOpenSubmission,
+  deletedScenarioIds = [],
+  onOpenScenarioForm,
   variant = "default",
 }: {
   onNav?: (s: SupScreen) => void;
@@ -4648,6 +4656,8 @@ function SupExerciseInfo({
   onDeleteExercise?: () => void;
   onOpenScenario: (scenarioId: string) => void;
   onOpenSubmission?: () => void;
+  deletedScenarioIds?: string[];
+  onOpenScenarioForm?: (scenarioId: string | null) => void;
   variant?: "default" | "snapshot";
 }) {
   const params = createParams ?? { ...DEFAULT_EXERCISE_CREATE_PARAMS, toolkit: toolkit || DEFAULT_EXERCISE_CREATE_PARAMS.toolkit };
@@ -4664,8 +4674,9 @@ function SupExerciseInfo({
   // New Scenario confirm dialog
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  // Scenario rows (deletable)
-  const [rows, setRows] = useState(SCENARIO_ROWS);
+  // Scenario rows (deletable via scenario edit page)
+  const [rows] = useState(SCENARIO_ROWS);
+  const visibleRows = rows.filter((r) => !deletedScenarioIds.includes(r.id));
 
   // Save Official state
   const [selectedId, setSelectedId]   = useState<string | null>(null);
@@ -4676,8 +4687,8 @@ function SupExerciseInfo({
   const [submitOpen, setSubmitOpen]   = useState(false);
   const [submitRemarks, setSubmitRemarks] = useState("");
 
-  const selectedRow = rows.find((r) => r.id === selectedId) ?? null;
-  const officialRow = rows.find((r) => r.id === officialId) ?? null;
+  const selectedRow = visibleRows.find((r) => r.id === selectedId) ?? null;
+  const officialRow = visibleRows.find((r) => r.id === officialId) ?? null;
 
   const submitValidationChecks: { check: string; result: string; severity: "passed" | "warning" | "severe" }[] = [
     {
@@ -4687,12 +4698,6 @@ function SupExerciseInfo({
     },
   ];
   const hasSevereValidationFailure = submitValidationChecks.some((item) => item.severity === "severe");
-
-  const deleteRow = (id: string) => {
-    setRows((prev) => prev.filter((r) => r.id !== id));
-    if (selectedId === id) setSelectedId(null);
-    if (officialId === id) setOfficialId(null);
-  };
 
   const handleSaveOfficial = () => {
     if (!selectedId) {
@@ -4800,11 +4805,11 @@ function SupExerciseInfo({
                 <Th style={{ textAlign: "center", width: 70 }}>Is Official</Th>
                 <Th>Scenario</Th><Th>Toolkit name</Th><Th>Actual size</Th><Th>SLA Turntime</Th>
                 <Th>SLA Target %</Th><Th>Shift Setup</Th><Th>Median Cycle Time</Th>
-                <Th>Production support</Th><Th>Right size HC</Th><Th>Capacity Creation</Th><Th>Risk</Th><Th>Action</Th>
+                <Th>Production support</Th><Th>Right size HC</Th><Th>Capacity Creation</Th><Th>Action</Th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {visibleRows.map((r) => {
                 const isSelected = selectedId === r.id;
                 const isOfficial = officialId === r.id;
                 return (
@@ -4830,12 +4835,10 @@ function SupExerciseInfo({
                     <Td>{r.support}</Td>
                     <Td>{r.rsHC}</Td>
                     <Td>{r.capCreate}</Td>
-                    <Td>{r.risk}</Td>
                     <Td>
                       {!isLocked ? (
                         <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                          <Btn onClick={() => onNav?.("scenario-form")}>Edit</Btn>
-                          <Btn onClick={() => deleteRow(r.id)}>Delete</Btn>
+                          <Btn onClick={() => { if (onOpenScenarioForm) onOpenScenarioForm(r.id); else onNav?.("scenario-form"); }}>Edit</Btn>
                         </div>
                       ) : (
                         <div onClick={(e) => e.stopPropagation()}>
@@ -4886,7 +4889,7 @@ function SupExerciseInfo({
                   </table>
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                     <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
-                    <Btn variant="primary" onClick={() => { setConfirmOpen(false); onNav?.("scenario-form"); }}>Confirm</Btn>
+                    <Btn variant="primary" onClick={() => { setConfirmOpen(false); if (onOpenScenarioForm) onOpenScenarioForm(null); else onNav?.("scenario-form"); }}>Confirm</Btn>
                   </div>
                 </div>
               </Dialog.Content>
@@ -4921,7 +4924,6 @@ function SupExerciseInfo({
                           ["Production support", selectedRow.support],
                           ["Right size HC", selectedRow.rsHC],
                           ["Capacity Creation", selectedRow.capCreationVal],
-                          ["Risk", selectedRow.risk],
                         ] as [string, string][]).map(([k, v]) => (
                           <tr key={k} style={{ borderBottom: `1px solid ${line}` }}>
                             <td style={{ padding: "9px 0", color: muted, width: "44%", fontSize: 13 }}>{k}</td>
@@ -5722,17 +5724,23 @@ function SupScenarioForm({
   toolkit,
   createParams,
   exerciseNo = "RST-Q3-CHN-001",
+  scenarioId = null,
+  onDeleteScenario,
 }: {
   onNav: (s: SupScreen) => void;
   toolkit: string;
   createParams?: ExerciseCreateParams;
   exerciseNo?: string;
+  scenarioId?: string | null;
+  onDeleteScenario?: () => void;
 }) {
-  const scenarioNo = "S6";
+  const isEdit = Boolean(scenarioId);
+  const scenarioNo = scenarioId ?? "S6";
   const params = createParams ?? { ...DEFAULT_EXERCISE_CREATE_PARAMS, toolkit: toolkit || DEFAULT_EXERCISE_CREATE_PARAMS.toolkit };
   const meta = toolkitMeta[toolkit] ?? null;
   const [simTab, setSimTab] = useState<"sizing" | "slot">("sizing");
   const [officialOpen, setOfficialOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [toolkitInfoOpen, setToolkitInfoOpen] = useState(false);
   const [sizingCompleted, setSizingCompleted] = useState(false);
   const [slotCompleted, setSlotCompleted] = useState(false);
@@ -5788,7 +5796,12 @@ function SupScenarioForm({
     <>
       <PageHead
         left={<Btn variant="link" onClick={() => onNav("exercise-info")}>← Back to Exercise</Btn>}
-        right={<Btn variant="primary" onClick={() => toast.success("Scenario saved (prototype).")}>Save Scenario</Btn>}
+        right={
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            {isEdit && <Btn variant="danger" onClick={() => setDeleteOpen(true)}>Delete Scenario</Btn>}
+            <Btn variant="primary" onClick={() => toast.success("Scenario saved (prototype).")}>Save Scenario</Btn>
+          </div>
+        }
       />
 
       <Panel style={{ marginBottom: 14 }}>
@@ -6048,6 +6061,39 @@ function SupScenarioForm({
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
                 <Btn variant="primary" onClick={() => { setOfficialOpen(false); toast.success(`${scenarioNo} saved as the official scenario.`); }}>Confirm as Official</Btn>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 200 }} />
+          <Dialog.Content style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", background: "#fff", borderRadius: 10, boxShadow: "0 8px 40px rgba(0,0,0,.18)", width: 470, maxWidth: "90vw", zIndex: 201, overflow: "hidden" }}>
+            <div style={{ padding: "20px 24px 16px", borderBottom: `1px solid ${line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <Dialog.Title style={{ margin: 0, fontSize: 16, fontWeight: 700, color: ink }}>Delete Scenario</Dialog.Title>
+              <Dialog.Description style={{ display: "none" }}>Confirm permanent deletion of this scenario.</Dialog.Description>
+              <Dialog.Close asChild><button style={{ border: "none", background: "none", fontSize: 20, cursor: "pointer", color: muted, lineHeight: 1 }}>×</button></Dialog.Close>
+            </div>
+            <div style={{ padding: "18px 24px 24px" }}>
+              <p style={{ margin: "0 0 14px", color: bad, fontSize: 13, fontWeight: 600 }}>
+                This action cannot be undone. Assumptions and simulation results for this scenario will be removed from the exercise.
+              </p>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 18 }}>
+                <tbody>
+                  <tr><Td style={{ color: muted, width: "42%" }}>Scenario</Td><Td style={{ fontWeight: 600 }}>{scenarioNo}</Td></tr>
+                  <tr><Td style={{ color: muted }}>Exercise</Td><Td>{exerciseNo}</Td></tr>
+                  <tr><Td style={{ color: muted }}>Toolkit</Td><Td>{toolkit || "—"}</Td></tr>
+                </tbody>
+              </table>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <Dialog.Close asChild><Btn>Cancel</Btn></Dialog.Close>
+                <Btn variant="danger" onClick={() => {
+                  setDeleteOpen(false);
+                  toast.success(`${scenarioNo} deleted.`);
+                  onDeleteScenario?.();
+                }}>Delete Scenario</Btn>
               </div>
             </div>
           </Dialog.Content>
@@ -8145,14 +8191,14 @@ function SupScenarios() {
         <PanelH3>Scenario Matrix</PanelH3>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1000, fontSize: 13 }}>
-            <thead><tr><Th>Scenario</Th><Th>Toolkit name</Th><Th>Right Sizing HC</Th><Th>Production Support</Th><Th>Shift setup</Th><Th>Monthly SLA</Th><Th>Daily SLA</Th><Th>Per-slot SLA</Th><Th>Capacity Creation</Th><Th>Risk</Th><Th>Decision</Th></tr></thead>
+            <thead><tr><Th>Scenario</Th><Th>Toolkit name</Th><Th>Right Sizing HC</Th><Th>Production Support</Th><Th>Shift setup</Th><Th>Monthly SLA</Th><Th>Daily SLA</Th><Th>Per-slot SLA</Th><Th>Capacity Creation</Th><Th>Decision</Th></tr></thead>
             <tbody>
               {[
-                ["S1", "Bank Rec Manual Check", "10.0", "1.3", "1 shift", <Status v="good">OK</Status>, <Status v="bad">Failed</Status>, <Status v="bad">Failed</Status>, <span style={{ color: bad, fontWeight: 700 }}>-1.3</span>, "SLA fail", <Status v="bad">Not official</Status>],
-                ["S2", "Bank Rec Manual Check", "16.5", "1.3", "1 shift", <Status v="good">OK</Status>, <Status v="good">OK</Status>, <Status v="good">OK</Status>, <span style={{ color: bad, fontWeight: 700 }}>-7.8</span>, "High capacity need", <Status v="warn">Review</Status>],
-                ["S3", "Bank Rec Manual Check", "10.0", "1.3", "2 shifts", <Status v="good">OK</Status>, <Status v="bad">Failed</Status>, <Status v="bad">Failed</Status>, <span style={{ color: bad, fontWeight: 700 }}>-1.3</span>, "SLA fail", <Status v="bad">Not official</Status>],
-                ["S4", "Bank Rec Manual Check", "8.5", "1.3", "1 shift", <Status v="warn">Needs review</Status>, <Status v="good">OK</Status>, <Status v="neutral">N/A</Status>, <span style={{ color: good, fontWeight: 700 }}>+0.2</span>, "Volume mismatch", <Status v="warn">Needs reason</Status>],
-                ["S5", "Bank Rec Manual Check", "8.6", "1.3", "2 shifts", <Status v="good">OK</Status>, <Status v="good">OK</Status>, <Status v="good">OK</Status>, <span style={{ color: good, fontWeight: 700 }}>+0.1</span>, "TMS sample coverage", <Status v="good">Candidate</Status>],
+                ["S1", "Bank Rec Manual Check", "10.0", "1.3", "1 shift", <Status v="good">OK</Status>, <Status v="bad">Failed</Status>, <Status v="bad">Failed</Status>, <span style={{ color: bad, fontWeight: 700 }}>-1.3</span>, <Status v="bad">Not official</Status>],
+                ["S2", "Bank Rec Manual Check", "16.5", "1.3", "1 shift", <Status v="good">OK</Status>, <Status v="good">OK</Status>, <Status v="good">OK</Status>, <span style={{ color: bad, fontWeight: 700 }}>-7.8</span>, <Status v="warn">Review</Status>],
+                ["S3", "Bank Rec Manual Check", "10.0", "1.3", "2 shifts", <Status v="good">OK</Status>, <Status v="bad">Failed</Status>, <Status v="bad">Failed</Status>, <span style={{ color: bad, fontWeight: 700 }}>-1.3</span>, <Status v="bad">Not official</Status>],
+                ["S4", "Bank Rec Manual Check", "8.5", "1.3", "1 shift", <Status v="warn">Needs review</Status>, <Status v="good">OK</Status>, <Status v="neutral">N/A</Status>, <span style={{ color: good, fontWeight: 700 }}>+0.2</span>, <Status v="warn">Needs reason</Status>],
+                ["S5", "Bank Rec Manual Check", "8.6", "1.3", "2 shifts", <Status v="good">OK</Status>, <Status v="good">OK</Status>, <Status v="good">OK</Status>, <span style={{ color: good, fontWeight: 700 }}>+0.1</span>, <Status v="good">Candidate</Status>],
               ].map((r, i) => <tr key={i}>{r.map((c, j) => <Td key={j}>{c}</Td>)}</tr>)}
             </tbody>
           </table>
